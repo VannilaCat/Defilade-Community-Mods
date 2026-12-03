@@ -11,7 +11,7 @@
 
 先通过 Steam 安装《Defilade Demo》。备战时间 MOD 压缩包在仓库 Releases 下载。完整解压后，退出游戏，双击「安装备战时间mod.bat」，再从 Steam 启动游戏。[MOD 内附说明](mods/ai-grace/说明.txt)
 
-汉化目录提供源码与词库，现有完整安装包还涉及游戏派生的编译覆盖资源。此处的源码目录无法直接替代完整安装包。[汉化原说明](localization/zh-CN/说明.txt)
+汉化有独立的 [Windows Steam 直启版 Release](https://github.com/VannilaCat/Defilade-Community-Mods/releases/tag/zh-cn-v0.1.210)。解压后先退出游戏，再双击「安装汉化.bat」。安装好后从 Steam 启动。[汉化原说明](localization/zh-CN/说明.txt)
 
 备战时间 MOD 与新版汉化共用 MOD 加载器。Windows 上该加载器以 `avrt.dll` 文件名随 MOD 分发，源码随附。两个项目的源码来自本次发布版本。
 
