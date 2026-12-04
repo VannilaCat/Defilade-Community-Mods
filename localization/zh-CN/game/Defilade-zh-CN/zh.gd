@@ -378,6 +378,21 @@ static func caption_words(s: String) -> PackedStringArray:
 	return phrases(s)
 
 
+static func valid_caption_chunks(words: Array, chunks: Array) -> bool:
+	for chunk in chunks:
+		if not chunk is Array or chunk.is_empty():
+			return false
+		for index in chunk:
+			if typeof(index) != TYPE_INT and typeof(index) != TYPE_FLOAT:
+				return false
+			if index < 0 or index >= words.size() or float(index) != floorf(float(index)):
+				return false
+			var word = words[int(index)]
+			if not word is Dictionary or not word.get("w") is String:
+				return false
+	return true
+
+
 const _PUNCT := "，。！？；：、…”’）》」』,.!?;:)"
 
 
@@ -388,7 +403,8 @@ static func words(s: String) -> PackedStringArray:
 	if ts != null and ts.has_feature(TextServer.FEATURE_BREAK_ITERATORS):
 		var b := ts.string_get_word_breaks(s, "zh")
 		for x in b:
-			cuts[int(x)] = true
+			if x > 0 and x < s.length():
+				cuts[x] = true
 	else:
 		for i in s.length():
 			if _is_cjk(s.unicode_at(i)):

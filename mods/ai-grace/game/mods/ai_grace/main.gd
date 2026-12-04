@@ -10,7 +10,7 @@ extends Node
 ## · AI 进攻兵力倍率：AI 攒够多少兵才发起一波进攻（游戏原值 × 倍率）。
 ## · 反攻奖励：保护期结束时一次性给 AI 的补给点数和人力。
 
-const VERSION := "1.1"
+const VERSION := "1.2"
 const SECTION := "mod"
 const HOTKEY := KEY_F8
 
@@ -127,6 +127,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _applies(g):
 		_update_count(-1.0)
+		return
+	# F8 仍可用。暂停期间保留当前保护期状态，恢复后再推进对局逻辑。
+	if get_tree().paused:
 		return
 	var cmd = g.get("rts_commander")
 	var cq = _conquest(g)

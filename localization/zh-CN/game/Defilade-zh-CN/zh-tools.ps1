@@ -152,7 +152,13 @@ switch ($Action) {
     $keep = $null
     if (Test-Path -LiteralPath $cfg) { $keep = [IO.File]::ReadAllText($cfg) }
     Copy-Item (Join-Path $Payload '*') $dir -Recurse -Force
-    if ($keep) { [IO.File]::WriteAllText($cfg, ($keep -replace '(?m)^original_pck=[^\r\n]*\r?\n?', '')) }
+    if ($keep) {
+        $keep = $keep -replace '(?m)^original_pck=[^\r\n]*\r?\n?', ''
+        if ($keep -notmatch '(?m)^\s*tutorial_overlays\s*=') {
+            $keep = $keep -replace '(?m)^\[zh\][ \t]*\r?$', ('[zh]' + [Environment]::NewLine + 'tutorial_overlays=true')
+        }
+        [IO.File]::WriteAllText($cfg, $keep)
+    }
     Say ''
     Say '汉化安装完成！直接在 Steam 点“开始游戏”即可进入中文版。' Green
     Say 'Steam 更新、验证文件后都不需要重装；如需切换回英文，运行“切换中英文.bat”。' Gray

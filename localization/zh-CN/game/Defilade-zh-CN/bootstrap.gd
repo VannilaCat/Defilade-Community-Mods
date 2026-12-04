@@ -34,12 +34,24 @@ static func _game_version() -> String:
 ## 游戏版本与汉化不同时：从汉化资源包里挑出“对应原版文件没有改动”的文件，另存为一个小包。
 ## 原版脚本没变，汉化版就是安全的；变了的文件保持原版（只靠词库翻译）。
 ## 结果按 游戏版本 + 汉化包 缓存在 user:// 里，只在第一次启动新版本时计算。
-static func _partial_overlay(dir: String, overlay: String, game_ver: String) -> String:
+const TUTORIAL_FILES := [
+	"Assets/Audio/tutorial/tutorial.json",
+	"scripts/fx/coach_voice.gdc",
+	"scripts/modes/first_battle_lines.gdc",
+	"scripts/ui/coach.gdc",
+	"scripts/ui/tutorial.gdc",
+]
+
+
+static func _partial_overlay(dir: String, overlay: String, game_ver: String, tutorial_on: bool) -> String:
 	var index = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(INDEX)))
 	if not index is Dictionary:
 		return ""
 	var pack_id := OS.get_environment("DEFILADE_ZH_PACK_ID")
-	var key := (game_ver + pack_id + FileAccess.get_md5(overlay) + FileAccess.get_md5(dir.path_join(INDEX))).md5_text().left(12)
+	var pack := dir.path_join("Defilade.pck")
+	var pack_date := FileAccess.get_modified_time(pack) if FileAccess.file_exists(pack) else 0
+	var key := (game_ver + pack_id + str(pack_date) + str(tutorial_on) +
+		FileAccess.get_md5(overlay) + FileAccess.get_md5(dir.path_join(INDEX))).md5_text().left(12)
 	var cache := "user://zh_overlay_%s.zip" % key
 	var info := "user://zh_overlay_%s.txt" % key
 	if FileAccess.file_exists(cache):
@@ -55,14 +67,21 @@ static func _partial_overlay(dir: String, overlay: String, game_ver: String) -> 
 		return ""
 	var kept := 0
 	var dropped := PackedStringArray()
+	var tutorial_ready := tutorial_on
+	for path in TUTORIAL_FILES:
+		if not zr.file_exists(path) or not index.has(path) or FileAccess.get_md5("res://" + path) != String(index[path]):
+			tutorial_ready = false
+			break
 	# 汉化自带的文件（不对应原版文件，如 Defilade-zh-CN/zh.gd）总是保留
 	for path in zr.get_files():
-		if not index.has(path):
+		if path == "Defilade-zh-CN/zh.gd":
 			zp.start_file(path)
 			zp.write_file(zr.read_file(path))
 			zp.close_file()
 	for path in index:
-		if FileAccess.get_md5("res://" + String(path)) == String(index[path]):
+		if path in TUTORIAL_FILES and not tutorial_ready:
+			dropped.append(String(path).get_file())
+		elif zr.file_exists(path) and FileAccess.get_md5("res://" + String(path)) == String(index[path]):
 			zp.start_file(path)
 			zp.write_file(zr.read_file(path))
 			zp.close_file()
@@ -128,15 +147,14 @@ func _init() -> void:
 			print("[zh-CN] probe %s exists=%s size=%d md5=%s" % [p, FileAccess.file_exists(p),
 				FileAccess.get_file_as_bytes(p).size(), FileAccess.get_md5(p)])
 	var on := bool(cfg.get_value("zh", "enabled", true))
-	# 版本自适应：汉化脚本补丁只在版本完全一致时挂载；版本不同（游戏小更新）时
-	# 只启用词库翻译 + 中文字体，绝不把旧版本编译的脚本混进新游戏。
+	# Steam 热更新和不同平台都可能有资源差异，始终验证原版文件。
 	var game_ver := _game_version()
 	var built := ConfigFile.new()
 	built.load(dir.path_join(BUILT_FOR))
 	var built_ver := "%s %s" % [built.get_value("game", "version", "?"), built.get_value("game", "stamp", "?")]
 	scripts_ok = game_ver == built_ver and mac_root.is_empty()
-	print("[zh-CN] 游戏 %s%s · 汉化对应 %s · 脚本补丁%s" % [game_ver, "（引擎已挂载）" if mounted else "",
-		built_ver, "已启用" if scripts_ok else "按原始文件校验复用"])
+	print("[zh-CN] 游戏 %s%s · 汉化对应 %s · 脚本补丁按原始文件校验" % [game_ver,
+		"（引擎已挂载）" if mounted else "", built_ver])
 	# 中文断行依赖 ICU 数据（游戏目录下的 icudt_godot.dat，引擎启动时自动加载）
 	var wb := TextServerManager.get_primary_interface().string_get_word_breaks("地图边缘", "zh")
 	print("[zh-CN] 中文断行数据：%s" % ("已加载" if wb.size() == 4 else "未加载（%d）" % wb.size()))
@@ -148,8 +166,7 @@ func _init() -> void:
 			_keys.append([float(kv[0]), OS.find_keycode_from_string(kv[1].strip_edges())])
 	var overlay := dir.path_join(OVERLAY)
 	if on and FileAccess.file_exists(overlay):
-		# 版本相同：整包挂载；版本不同：只挂载原版文件没有变化的那部分（逐文件复用）
-		var pack := overlay if scripts_ok else _partial_overlay(dir, overlay, game_ver)
+		var pack := _partial_overlay(dir, overlay, game_ver, bool(cfg.get_value("zh", "tutorial_overlays", true)))
 		if pack != "" and not ProjectSettings.load_resource_pack(pack, true):
 			push_error("[zh-CN] 无法加载汉化资源包 " + pack)
 	if not on:
