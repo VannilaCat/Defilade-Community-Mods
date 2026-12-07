@@ -30,7 +30,10 @@ function Test-GameDir($d) {
 }
 
 function Find-GameDir {
-    if (Test-GameDir $GameDir) { return (Resolve-Path -LiteralPath $GameDir).Path }
+    if ($GameDir) {
+        if (Test-GameDir $GameDir) { return (Resolve-Path -LiteralPath $GameDir).Path }
+        throw '指定目录里找不到 Defilade.exe 和 Defilade.pck。'
+    }
     foreach ($d in @($Here, (Split-Path -Parent $Here))) { if (Test-GameDir $d) { return $d } }
     $steam = $null
     foreach ($k in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam')) {
@@ -80,40 +83,58 @@ if (Get-Process -Name 'Defilade' -ErrorAction SilentlyContinue) {
     Pause-End; exit 1
 }
 $avrt   = Join-Path $dir 'avrt.dll'
+$mods   = Join-Path $dir 'mods'
 $modDir = Join-Path $dir "mods\$ModName"
 $cfg    = Join-Path $modDir 'mod.cfg'
+$source = Join-Path $Payload "mods\$ModName"
+
+foreach ($path in @($mods, $modDir, (Join-Path $modDir 'avrt_src'))) {
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if ($item -and (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "MOD 目录不受支持：$path"
+    }
+}
 
 switch ($Action) {
 'install' {
+    foreach ($name in @('main.gd', 'skirmish_tools.gd', 'unit_protection.gd', 'reinforcements.gd', 'mod.cfg')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "请完整解压，缺少 $name" }
+    }
     if ((Test-Path -LiteralPath $avrt) -and -not (Test-OurAvrt $avrt)) {
         Say '游戏目录里已有一个不属于本汉化 / mod 的 avrt.dll（可能来自其他模组），为避免冲突，安装已停止。' Red
         Pause-End; exit 1
     }
     # 汉化包里的旧版 avrt.dll 不能加载 mod：换成新版（新版同样加载汉化）
     if (-not (Test-ModLoader $avrt)) {
-        Copy-Item (Join-Path $Payload 'avrt.dll') $avrt -Force
+        Copy-Item -LiteralPath (Join-Path $Payload 'avrt.dll') -Destination $avrt -Force
         Say '已安装 mod 加载器 avrt.dll（同时兼容汉化）' Gray
     }
     $keep = $null
     if (Test-Path -LiteralPath $cfg) { $keep = [IO.File]::ReadAllText($cfg) }
-    New-Item -ItemType Directory -Force (Join-Path $dir 'mods') | Out-Null
-    Copy-Item (Join-Path $Payload "mods\$ModName") (Join-Path $dir 'mods') -Recurse -Force
+    New-Item -ItemType Directory -Force -Path $mods | Out-Null
+    Copy-Item -LiteralPath $source -Destination $mods -Recurse -Force
     if ($keep) { [IO.File]::WriteAllText($cfg, $keep); Say '已保留原来的 mod 设置' Gray }
     Say ''
-    Say '备战时间 mod 安装完成！在 Steam 点“开始游戏”，开一局遭遇战即可生效。' Green
+    Say '单人修改器已安装。在 Steam 启动游戏后按 F8。' Green
     Say '游戏里按 F8 打开设置面板，也可以直接编辑 mods\ai_grace\mod.cfg。' Gray
     Say '作者：香草的萌物主  space.bilibili.com/184383277  欢迎关注！' Cyan
 }
 'uninstall' {
-    if (Test-Path -LiteralPath $modDir) { Remove-Item -LiteralPath $modDir -Recurse -Force }
-    $mods = Join-Path $dir 'mods'
-    if ((Test-Path -LiteralPath $mods) -and -not (Get-ChildItem -LiteralPath $mods -Force)) { Remove-Item -LiteralPath $mods -Force }
+    foreach ($name in @('main.gd', 'skirmish_tools.gd', 'unit_protection.gd', 'reinforcements.gd', 'mod.cfg', '说明.txt', 'avrt_src\avrt.def', 'avrt_src\zh_avrt.c')) {
+        $path = Join-Path $modDir $name
+        if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+    }
+    foreach ($path in @((Join-Path $modDir 'avrt_src'), $modDir, $mods)) {
+        if ((Test-Path -LiteralPath $path -PathType Container) -and -not (Get-ChildItem -LiteralPath $path -Force)) {
+            Remove-Item -LiteralPath $path -Force
+        }
+    }
     # 没有汉化、也没有别的 mod 时，加载器也一并删除
     if ((Test-OurAvrt $avrt) -and -not (Test-Path -LiteralPath (Join-Path $dir 'Defilade-zh-CN')) -and -not (Test-Path -LiteralPath $mods)) {
         Remove-Item -LiteralPath $avrt -Force
         Say '已删除 mod 加载器 avrt.dll' Gray
     }
-    Say '备战时间 mod 已卸载。' Green
+    Say '单人修改器已卸载。' Green
 }
 }
 Pause-End

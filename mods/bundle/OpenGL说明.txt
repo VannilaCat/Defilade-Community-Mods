@@ -1,0 +1,19 @@
+Defilade Demo OpenGL 兼容修复工具 v1.0
+适用 Windows Steam 版。解压后使用，原版和已装 MOD 的游戏都能运行。
+
+默认画面黑屏、闪退，或显卡只能运行 OpenGL
+
+退出游戏，双击「OpenGL兼容模式启动.bat」。它通过 Steam 直接指定 OpenGL，并使用稳定渲染线程。每次需要 OpenGL 时从这里启动即可。
+
+如果希望以后用 Steam 的「开始游戏」按钮也走 OpenGL，打开 Steam 库中的 Defilade Demo → 属性 → 通用，将以下内容填入启动选项。已有渲染参数时先清除重复或冲突的选项。
+
+--rendering-method gl_compatibility --rendering-driver opengl3 --render-thread safe
+
+默认渲染能运行，但游戏反复自动切回 OpenGL
+
+退出游戏，打开「调试工具」，双击「解除自动回退OpenGL.bat」，然后从 Steam 正常启动。如果 Steam 启动选项中已有强制 OpenGL 参数，先移除对应参数。
+这个操作将游戏的 graphics_fallback.cfg 恢复到无回退状态，同时保留原文件备份。文件会保持可写，以便游戏后续记录新的显卡错误。需要撤销时，退出游戏后运行「还原渲染回退配置.bat」。
+
+如果只是运行中画面卡死，可以先试「稳定模式启动.bat」。
+
+独立工具不会安装游戏资源。遇到启动问题时，可在 %APPDATA%\Godot\app_userdata\Defilade\logs\godot.log 查看当前渲染器。正常进入 OpenGL 时，日志开头会记录 OpenGL API 和 Compatibility。

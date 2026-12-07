@@ -1,0 +1,1626 @@
+extends Node
+## Defilade 联机大厅 MOD。作者：香草的萌物主（VannilaCat）。
+
+enum Room { NONE, HOST, GUEST }
+
+const VERSION := "0.25"
+# The bundle builder fills this in for the four-in-one release.
+const BUNDLE_VERSION := "2.62"
+const BUILD := "0.1.212"
+const STAMP := "04 Dec 06:23"
+const MAP_NAME := "EASTERN FRONT VILLAGE"
+const ORIGINAL_MAPS := {"DESERT": "沙漠城镇", "VILLAGES": "村庄", "GRASS": "乡野", "RIVERS": "河流"}
+const DEFAULT_PORT := 24650
+const SOLO_BATTLE := &"vannilacat_solo_skirmish"
+const TEAM_HEADER_ROWS := [0, 2, 3, 4, 5]
+const FACTION_LABELS := ["乌军", "俄军", "中国"]
+const TEAM_ACCENTS := [Color("ffc39c"), Color("9cc9fb")]
+const COLOUR_LABELS := ["红", "橙", "金黄", "玫粉", "暖棕", "蓝", "青", "湖绿", "蓝紫", "灰蓝"]
+const LobbyState := preload("lobby_state.gd")
+const NativeOverlay := preload("native_overlay.gd")
+const CentralCity := preload("central_city.gd")
+const CorridorField := preload("corridor_field.gd")
+const NetTune := preload("net_tune.gd")
+const NETWORK_FILES := {
+	"res://scripts/core/game.gdc": "f0e2e31bcb582623a7bbddf780fa6dcf",
+	"res://scripts/core/match_config.gdc": "5a80ac856874b2a0cf7d56f064e18234",
+	"res://scripts/core/net.gdc": "b78bd6e86d30a7fdc5ed6e96e71af165",
+	"res://scripts/core/net_game.gdc": "5436850940bb9e159155ad9686b73928",
+	"res://scripts/core/player_colour.gdc": "2cebc98be119ba2328b4b68b7e009d58",
+	"res://scripts/ui/team_roster.gdc": "849c3ab43b76e9ebe93d14529e631c6f",
+}
+
+var _net: Script
+var _config: Script
+var _map_pick: Script
+var _seats: Script
+var _colours: Script
+var _team_roster: Script
+var _china_armor: Node
+var _old_picks: Dictionary
+var _old_rows: Array
+var _match_roster := false
+var _map_id := -1
+var _original_map_ids := PackedInt32Array()
+var _generated_map_id := -1
+var _east_towns: Script
+var _extra_large_step := -1
+var _city_layout := -1
+var _grass_style := -1
+var _waiting := -1
+var _offline := -1
+var _rts := -1
+var _conquest := -1
+var _blue := -1
+var _red := -1
+var _room := Room.NONE
+var _session: Node
+var _battle: Node
+var _starting := false
+var _join_deadline := 0
+var _lobby := LobbyState.new()
+var _scan_session: Node
+var _scan_retry_at := 0
+var _saved_setup := PackedInt32Array()
+var _saved_slots := PackedByteArray()
+var _saved_factions := PackedByteArray()
+var _saved_ai_colours := PackedByteArray()
+var _panel: CenterContainer
+var _backdrop: ColorRect
+var _theme: Theme
+var _connection: PanelContainer
+var _local_ip_label: Label
+var _seat_cards: Array[PanelContainer] = []
+var _map_picker: OptionButton
+var _map_size: OptionButton
+var _match_mode: OptionButton
+var _tickets: SpinBox
+var _supply: SpinBox
+var _unit_cap: SpinBox
+var _base_spacing: SpinBox
+var _supply_limit: OptionButton
+var _fire_cap: CheckBox
+var _gun_cap: SpinBox
+var _rocket_cap: SpinBox
+var _missile_cap: SpinBox
+var _scout: CheckBox
+var _allied_ai: OptionButton
+var _ai_supply: SpinBox
+var _ai_limit: OptionButton
+var _grace: SpinBox
+var _fog: CheckBox
+var _settings: VBoxContainer
+var _settings_initialized := false
+var _rooms: OptionButton
+var _address: LineEdit
+var _port: SpinBox
+var _host_button: Button
+var _join_button: Button
+var _ready_button: Button
+var _start_button: Button
+var _leave_button: Button
+var _status: Label
+var _seating_hint: Label
+var _team_headers: Array[HBoxContainer] = []
+var _seat_rows: Array[HBoxContainer] = []
+var _seat_names: Array[Label] = []
+var _seat_labels: Array[Label] = []
+var _seat_statuses: Array[Label] = []
+var _seat_colours: Array[Label] = []
+var _ai_colour_pickers: Array[OptionButton] = []
+var _colour_icons: Array[ImageTexture] = []
+var _seat_modes: Array[OptionButton] = []
+var _seat_factions: Array[OptionButton] = []
+var _seat_buttons: Array[Button] = []
+var _seat_ai_boxes: Array[HBoxContainer] = []
+var _seat_ai_aggr: Array[OptionButton] = []
+var _seat_ai_supply: Array[SpinBox] = []
+var _seat_ai_limit: Array[OptionButton] = []
+var _waiting_players: Label
+var _personal_colour: OptionButton
+var _colour_row: HBoxContainer
+var _native_overlay := ""
+var _east_overlay := ""
+var _city_overlay := ""
+var _corridor_skirmish := false
+var _corridor_menu_id := 0
+
+
+func _init() -> void:
+	var build_script := load("res://scripts/core/build_stamp.gd") as Script
+	if build_script == null:
+		return
+	var build := build_script.get_script_constant_map()
+	if build.get("VERSION") != BUILD or build.get("STAMP") != STAMP:
+		print("[局域网] 当前游戏构建尚未验证，联机 MOD 已停用。")
+		return
+	for filename: String in NETWORK_FILES:
+		if FileAccess.get_md5(filename) != NETWORK_FILES[filename]:
+			print("[局域网] 联机文件与受支持的版本不同，MOD 已停用。")
+			return
+	var folder := (get_script() as Script).resource_path.get_base_dir()
+	_native_overlay = NativeOverlay.mount(folder)
+	if not _native_overlay.is_empty():
+		_east_overlay = NativeOverlay.mount(folder, true)
+		_city_overlay = NativeOverlay.mount(folder, false, true)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	set_process_input(false)
+	add_child(NetTune.new())
+	add_child(CorridorField.new())
+	if _native_overlay.is_empty():
+		print("[联机大厅] 扩展席位未能加载。")
+		return
+	_net = load("res://scripts/core/net.gd") as Script
+	_config = load("res://scripts/core/match_config.gd") as Script
+	_map_pick = load("res://scripts/ui/map_pick.gd") as Script
+	_seats = load("res://scripts/core/match_seats.gd") as Script
+	_colours = load("res://scripts/core/player_colour.gd") as Script
+	_team_roster = load("res://scripts/ui/team_roster.gd") as Script
+	var faction := load("res://scripts/core/faction.gd") as Script
+	if _net == null or _config == null or _map_pick == null or _seats == null or _colours == null or _team_roster == null or faction == null:
+		return
+	var net_constants := _net.get_script_constant_map()
+	var config_constants := _config.get_script_constant_map()
+	if not _city_overlay.is_empty():
+		_city_layout = int(config_constants.get("Layout", {}).get("CITY", -1))
+		_grass_style = int(config_constants.get("Style", {}).get("GRASS", -1))
+	var factions: Dictionary = faction.get_script_constant_map().get("Kind", {})
+	_waiting = int(net_constants.get("Stage", {}).get("WAITING", -1))
+	_offline = int(net_constants.get("Role", {}).get("OFF", -1))
+	_rts = int(config_constants.get("Mode", {}).get("RTS", -1))
+	_conquest = int(config_constants.get("RtsRules", {}).get("CONQUEST", -1))
+	_blue = int(factions.get("BLUE", -1))
+	_red = int(factions.get("RED", -1))
+	for id: int in range(int(_map_pick.call("count"))):
+		if _map_pick.call("name_of", id) == MAP_NAME:
+			_map_id = id
+			break
+	if -1 in [_map_id, _waiting, _offline, _rts, _conquest, _blue, _red]:
+		return
+	var tester := load("res://scripts/ui/tester_menu.gd") as Script
+	var stock_maps: Dictionary = tester.get_script_constant_map().get("Map", {})
+	for key: String in ORIGINAL_MAPS:
+		_original_map_ids.append(int(stock_maps.get(key, -1)))
+	if not _east_overlay.is_empty():
+		_east_towns = load("res://scripts/world/east_towns.gd") as Script
+		_generated_map_id = int(stock_maps.get("NEWMAP", -1))
+		_extra_large_step = int(_east_towns.get_script_constant_map().get("STEP_XL", -1))
+	if not _city_overlay.is_empty():
+		get_tree().node_added.connect(_on_node_added)
+	_build_panel()
+	_lobby.updated.connect(_lobby_changed)
+	_panel.visibility_changed.connect(_update_discovery)
+	set_process_input(true)
+	print("[联机大厅] 主菜单按 F10 打开。")
+
+
+func _on_node_added(node: Node) -> void:
+	if node is CanvasLayer and node.get_script() != null and node.get_script().resource_path == "res://scripts/ui/tester_menu.gd":
+		_unlock_original_maps.call_deferred(node)
+
+
+func _unlock_original_maps(menu: CanvasLayer) -> void:
+	if not is_instance_valid(menu):
+		return
+	var buttons: Array = menu.get("_map_buttons")
+	for id in _original_map_ids:
+		if id < 0 or id >= buttons.size() or not is_instance_valid(buttons[id]):
+			continue
+		var button: Button = buttons[id]
+		button.get_parent().show()
+		button.show()
+	var rows: Array[Control] = []
+	for i in buttons.size():
+		var button := buttons[i] as Button
+		if i != _generated_map_id and button != null and button.visible and button.get_parent().visible:
+			rows.append(button.get_parent())
+	if rows.is_empty():
+		return
+	var columns := rows[0].get_parent().get_parent() as HBoxContainer
+	if columns == null or columns.get_child_count() != 2:
+		return
+	var split := ceili(rows.size() / 2.0)
+	for i in rows.size():
+		var column := columns.get_child(0 if i < split else 1)
+		if rows[i].get_parent() != column:
+			rows[i].reparent(column, false)
+		column.move_child(rows[i], i if i < split else i - split)
+	# Also add "钢铁长廊 21:9" directly inside the Skirmish map selection screen!
+	if _city_available() and menu.get_instance_id() != _corridor_menu_id:
+		_corridor_menu_id = menu.get_instance_id()
+		for b in buttons:
+			var mb := b as Button
+			if is_instance_valid(mb):
+				mb.pressed.connect(func(): _corridor_skirmish = false)
+		var right_col := columns.get_child(1) as VBoxContainer
+		if is_instance_valid(right_col):
+			var group := VBoxContainer.new()
+			group.add_theme_constant_override("separation", 0)
+			right_col.add_child(group)
+			menu.call("_make_button", group, "钢铁长廊 21:9", _pick_skirmish_corridor.bind(menu), true)
+			var note := Label.new()
+			note.text = "    21:9 超长纵深走廊战场 · 东西两翼推进拉锯"
+			note.add_theme_font_size_override("font_size", 12)
+			note.add_theme_color_override("font_color", Color(0.68, 0.72, 0.76))
+			group.add_child(note)
+		var game := get_tree().current_scene
+		if is_instance_valid(game) and menu.has_signal(&"play_pressed"):
+			menu.connect(&"play_pressed", _on_skirmish_corridor_play.bind(game, menu))
+
+
+func _pick_skirmish_corridor(menu: CanvasLayer) -> void:
+	_corridor_skirmish = true
+	menu.call("_pick_map", _map_id)
+
+
+func _on_skirmish_corridor_play(_map: int, game: Node, menu: CanvasLayer) -> void:
+	if not _corridor_skirmish or _net.get("role") != _offline:
+		return
+	var expanded := int(menu.get("map_size")) >= 2
+	_apply_skirmish_corridor.call_deferred(game, expanded)
+
+
+func _apply_skirmish_corridor(game: Node, expanded: bool) -> void:
+	if not is_instance_valid(game) or not _corridor_skirmish:
+		return
+	_corridor_skirmish = false
+	var cfg: Object = game.get("cfg")
+	if cfg != null:
+		CentralCity.configure_corridor(cfg, expanded, _city_layout, _grass_style, 2)
+
+
+func _make_box(bg: Color, border: Color, radius: int = 6, border_w: int = 1, pad_h: int = 10, pad_v: int = 6) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	return sb
+
+
+func _style_button(btn: Button, bg: Color, hover: Color, border: Color, font_col: Color = Color(0.95, 0.96, 0.98)) -> void:
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1, 14, 7))
+	btn.add_theme_stylebox_override("hover", _make_box(hover, border.lightened(0.25), 6, 1, 14, 7))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.22), border, 6, 1, 14, 7))
+	btn.add_theme_stylebox_override("disabled", _make_box(Color(0.14, 0.16, 0.19, 0.55), Color(0.24, 0.27, 0.31, 0.45), 6, 1, 14, 7))
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_disabled_color", Color(0.50, 0.54, 0.58))
+
+
+func _build_lobby_theme() -> Theme:
+	var t := Theme.new()
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", "SimHei", "Noto Sans CJK SC"])
+	t.default_font = font
+	t.default_font_size = 14
+	t.set_color("font_color", "Label", Color(0.90, 0.92, 0.95))
+	# Buttons & OptionButtons
+	var btn_norm := _make_box(Color(0.16, 0.19, 0.24), Color(0.32, 0.38, 0.46), 6, 1, 12, 6)
+	var btn_hov := _make_box(Color(0.22, 0.27, 0.34), Color(0.76, 0.63, 0.35), 6, 1, 12, 6)
+	var btn_prs := _make_box(Color(0.12, 0.15, 0.19), Color(0.76, 0.63, 0.35), 6, 1, 12, 6)
+	var btn_dis := _make_box(Color(0.12, 0.14, 0.17, 0.65), Color(0.22, 0.25, 0.30, 0.5), 6, 1, 12, 6)
+	for cls_name: String in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", cls_name, btn_norm)
+		t.set_stylebox("hover", cls_name, btn_hov)
+		t.set_stylebox("pressed", cls_name, btn_prs)
+		t.set_stylebox("disabled", cls_name, btn_dis)
+		t.set_stylebox("focus", cls_name, btn_hov)
+		t.set_color("font_color", cls_name, Color(0.92, 0.94, 0.97))
+		t.set_color("font_hover_color", cls_name, Color.WHITE)
+		t.set_color("font_disabled_color", cls_name, Color(0.48, 0.52, 0.58))
+	# LineEdit
+	var inp_norm := _make_box(Color(0.06, 0.075, 0.095), Color(0.28, 0.34, 0.42), 6, 1, 10, 6)
+	var inp_foc := _make_box(Color(0.07, 0.09, 0.115), Color(0.78, 0.66, 0.38), 6, 1, 10, 6)
+	t.set_stylebox("normal", "LineEdit", inp_norm)
+	t.set_stylebox("focus", "LineEdit", inp_foc)
+	t.set_stylebox("read_only", "LineEdit", _make_box(Color(0.09, 0.105, 0.13, 0.7), Color(0.22, 0.26, 0.31), 6, 1, 10, 6))
+	t.set_color("font_color", "LineEdit", Color(0.94, 0.96, 0.98))
+	t.set_color("font_placeholder_color", "LineEdit", Color(0.50, 0.56, 0.63))
+	# TabContainer
+	var tab_panel := _make_box(Color(0.10, 0.12, 0.145, 0.95), Color(0.24, 0.29, 0.36, 0.9), 8, 1, 12, 10)
+	var tab_sel := _make_box(Color(0.14, 0.17, 0.21), Color(0.78, 0.65, 0.36), 6, 0, 18, 7)
+	tab_sel.border_width_top = 2
+	tab_sel.corner_radius_bottom_left = 0
+	tab_sel.corner_radius_bottom_right = 0
+	var tab_unsel := _make_box(Color(0.08, 0.095, 0.12, 0.85), Color(0.18, 0.22, 0.27), 6, 0, 16, 7)
+	tab_unsel.corner_radius_bottom_left = 0
+	tab_unsel.corner_radius_bottom_right = 0
+	var tab_hov := _make_box(Color(0.12, 0.145, 0.185), Color(0.35, 0.40, 0.48), 6, 0, 16, 7)
+	tab_hov.corner_radius_bottom_left = 0
+	tab_hov.corner_radius_bottom_right = 0
+	t.set_stylebox("panel", "TabContainer", tab_panel)
+	t.set_stylebox("tab_selected", "TabContainer", tab_sel)
+	t.set_stylebox("tab_unselected", "TabContainer", tab_unsel)
+	t.set_stylebox("tab_hovered", "TabContainer", tab_hov)
+	t.set_color("font_selected_color", "TabContainer", Color(0.96, 0.86, 0.56))
+	t.set_color("font_unselected_color", "TabContainer", Color(0.64, 0.69, 0.76))
+	t.set_color("font_hovered_color", "TabContainer", Color(0.88, 0.91, 0.95))
+	# PopupMenu
+	var pop_bg := _make_box(Color(0.09, 0.11, 0.135, 0.98), Color(0.55, 0.47, 0.28), 6, 1, 6, 6)
+	var pop_hov := _make_box(Color(0.20, 0.25, 0.32), Color(0.76, 0.63, 0.35), 4, 0, 6, 4)
+	t.set_stylebox("panel", "PopupMenu", pop_bg)
+	t.set_stylebox("hover", "PopupMenu", pop_hov)
+	t.set_color("font_color", "PopupMenu", Color(0.92, 0.94, 0.97))
+	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	return t
+
+
+func _card(parent: Control, heading: String = "") -> VBoxContainer:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _make_box(Color(0.115, 0.135, 0.165, 0.92), Color(0.23, 0.28, 0.34, 0.85), 8, 1, 12, 10))
+	parent.add_child(box)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 7)
+	box.add_child(inner)
+	if not heading.is_empty():
+		var h := Label.new()
+		h.text = heading
+		h.add_theme_font_size_override("font_size", 13)
+		h.add_theme_color_override("font_color", Color(0.82, 0.71, 0.44))
+		inner.add_child(h)
+	return inner
+
+
+func _detect_local_ipv4() -> String:
+	var addrs: PackedStringArray = IP.get_local_addresses()
+	var vpn_best := ""
+	var lan_best := ""
+	var fallback_172 := ""
+	for a: String in addrs:
+		if a.contains(":") or a.begins_with("127.") or a.begins_with("169.254.") or not a.is_valid_ip_address():
+			continue
+		if a.begins_with("26.") or a.begins_with("100.") or a.begins_with("10."):
+			if vpn_best.is_empty():
+				vpn_best = a
+		elif a.begins_with("192.168."):
+			if lan_best.is_empty():
+				lan_best = a
+		elif a.begins_with("172."):
+			if fallback_172.is_empty():
+				fallback_172 = a
+		elif lan_best.is_empty():
+			lan_best = a
+	if not vpn_best.is_empty():
+		return vpn_best
+	if not lan_best.is_empty():
+		return lan_best
+	return fallback_172 if not fallback_172.is_empty() else "127.0.0.1"
+
+
+func _copy_local_address() -> void:
+	var ip := _detect_local_ipv4()
+	var full := "%s:%d" % [ip, int(_port.value)]
+	DisplayServer.clipboard_set(full)
+	_status.text = "已复制本机联机地址：%s" % full
+
+
+func _build_panel() -> void:
+	_theme = _build_lobby_theme()
+	var layer := CanvasLayer.new()
+	layer.layer = 108
+	add_child(layer)
+	_backdrop = ColorRect.new()
+	_backdrop.color = Color(0.02, 0.03, 0.045, 0.62)
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.hide()
+	layer.add_child(_backdrop)
+	_panel = CenterContainer.new()
+	_panel.theme = _theme
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_panel)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel.visibility_changed.connect(func(): _backdrop.visible = _panel.visible)
+	var frame := PanelContainer.new()
+	var frame_sb := _make_box(Color(0.078, 0.092, 0.112, 0.97), Color(0.76, 0.63, 0.35, 0.90), 10, 2, 20, 16)
+	frame_sb.shadow_size = 24
+	frame_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.68)
+	frame.add_theme_stylebox_override("panel", frame_sb)
+	_panel.add_child(frame)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 660
+	column.add_theme_constant_override("separation", 10)
+	frame.add_child(column)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	column.add_child(header)
+	var title := Label.new()
+	title.text = "联机大厅 v%s" % VERSION if BUNDLE_VERSION.is_empty() else "联机大厅 · 整合包 v%s" % BUNDLE_VERSION
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.56))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var proto_badge := PanelContainer.new()
+	proto_badge.add_theme_stylebox_override("panel", _make_box(Color(0.14, 0.17, 0.22), Color(0.42, 0.49, 0.58), 12, 1, 10, 3))
+	var proto_lbl := Label.new()
+	proto_lbl.text = "大厅 v%s" % VERSION
+	proto_lbl.add_theme_font_size_override("font_size", 12)
+	proto_lbl.add_theme_color_override("font_color", Color(0.72, 0.80, 0.90))
+	proto_badge.add_child(proto_lbl)
+	header.add_child(proto_badge)
+	var hide_btn := _button(header, "隐藏 (F10)", _panel.hide)
+	_style_button(hide_btn, Color(0.15, 0.18, 0.22), Color(0.23, 0.27, 0.33), Color(0.34, 0.40, 0.48))
+
+	_connection = PanelContainer.new()
+	_connection.add_theme_stylebox_override("panel", _make_box(Color(0.11, 0.132, 0.162, 0.94), Color(0.25, 0.30, 0.38, 0.9), 8, 1, 14, 11))
+	column.add_child(_connection)
+	var conn_box := VBoxContainer.new()
+	conn_box.add_theme_constant_override("separation", 8)
+	_connection.add_child(conn_box)
+	var conn_top := HBoxContainer.new()
+	conn_top.add_theme_constant_override("separation", 8)
+	conn_box.add_child(conn_top)
+	var hint := Label.new()
+	hint.text = "支持局域网及各类虚拟局域网（UU、蓝盾、Radmin、ZeroTier、Tailscale 等）"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.66, 0.73, 0.82))
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	conn_top.add_child(hint)
+	_local_ip_label = Label.new()
+	_local_ip_label.text = "本机 " + _detect_local_ipv4()
+	_local_ip_label.add_theme_font_size_override("font_size", 12)
+	_local_ip_label.add_theme_color_override("font_color", Color(0.56, 0.86, 0.72))
+	conn_top.add_child(_local_ip_label)
+	var copy_btn := _button(conn_top, "复制本机 IP", _copy_local_address)
+	copy_btn.add_theme_font_size_override("font_size", 12)
+	_style_button(copy_btn, Color(0.14, 0.22, 0.20), Color(0.19, 0.31, 0.27), Color(0.32, 0.58, 0.48), Color(0.78, 0.96, 0.88))
+
+	_rooms = OptionButton.new()
+	_rooms.fit_to_longest_item = false
+	_rooms.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	conn_box.add_child(_rooms)
+	_refresh_discovery()
+	var endpoint := HBoxContainer.new()
+	endpoint.add_theme_constant_override("separation", 8)
+	conn_box.add_child(endpoint)
+	_address = LineEdit.new()
+	_address.placeholder_text = "搜不到时填写房主的局域网 IPv4"
+	_address.max_length = 21
+	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	endpoint.add_child(_address)
+	_port = SpinBox.new()
+	_port.min_value = 1024
+	_port.max_value = 65535
+	_port.value = DEFAULT_PORT
+	_port.custom_minimum_size.x = 104
+	_port.tooltip_text = "手动连接使用的 UDP 端口"
+	endpoint.add_child(_port)
+	var connect_actions := HBoxContainer.new()
+	connect_actions.add_theme_constant_override("separation", 10)
+	conn_box.add_child(connect_actions)
+	_host_button = _button(connect_actions, "创建房间", _host)
+	_host_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(_host_button, Color(0.48, 0.37, 0.14), Color(0.60, 0.47, 0.19), Color(0.84, 0.70, 0.36), Color(1.0, 0.97, 0.86))
+	_join_button = _button(connect_actions, "加入房间", _join)
+	_join_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_button(_join_button, Color(0.16, 0.30, 0.44), Color(0.22, 0.40, 0.58), Color(0.40, 0.64, 0.86), Color(0.92, 0.97, 1.0))
+
+	var status_bar := PanelContainer.new()
+	var st_sb := _make_box(Color(0.095, 0.115, 0.145, 0.95), Color(0.76, 0.63, 0.35, 0.85), 6, 0, 12, 7)
+	st_sb.border_width_left = 3
+	status_bar.add_theme_stylebox_override("panel", st_sb)
+	column.add_child(status_bar)
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_color_override("font_color", Color(0.86, 0.90, 0.95))
+	_status.text = "默认双人合作对抗双 AI。"
+	status_bar.add_child(_status)
+
+	var tabs := TabContainer.new()
+	var resize_tabs := func():
+		var viewport_size := get_viewport().get_visible_rect().size
+		column.custom_minimum_size.x = clampf(viewport_size.x - 48.0, 740.0, 860.0)
+		tabs.custom_minimum_size.y = clampf(viewport_size.y - (300.0 if _connection.visible else 190.0), 230.0, 440.0)
+	get_viewport().size_changed.connect(resize_tabs)
+	_connection.visibility_changed.connect(resize_tabs)
+	resize_tabs.call()
+	column.add_child(tabs)
+	var seat_scroll := ScrollContainer.new()
+	seat_scroll.name = "席位"
+	seat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(seat_scroll)
+	var seats_panel := VBoxContainer.new()
+	seats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seats_panel.add_theme_constant_override("separation", 6)
+	seat_scroll.add_child(seats_panel)
+	_build_seats(seats_panel)
+	var settings_scroll := ScrollContainer.new()
+	settings_scroll.name = "对局设置"
+	settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(settings_scroll)
+	_settings = VBoxContainer.new()
+	_settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings.add_theme_constant_override("separation", 10)
+	settings_scroll.add_child(_settings)
+	var basic_card := _card(_settings, "战场与模式")
+	var econ_card := _card(_settings, "资源与兵员规则")
+	var fire_card := _card(_settings, "曲射火力与特殊规则")
+	_match_mode = OptionButton.new()
+	_match_mode.add_item("2 对 2 · 双队对抗")
+	_match_mode.add_item("四人混战 · 各自为战")
+	_match_mode.add_item("3 对 3 · 双队对抗")
+	_match_mode.add_item("4 对 4 · 双队对抗")
+	_match_mode.add_item("5 对 5 · 双队对抗")
+	_match_mode.add_item("6 人混战 · 各自为战")
+	_match_mode.add_item("8 人混战 · 各自为战")
+	_match_mode.select(0)
+	_row(basic_card, "对局模式", _match_mode)
+	_match_mode.item_selected.connect(_mode_selected)
+	_map_picker = OptionButton.new()
+	_map_picker.add_item("东线村庄")
+	_map_picker.add_item("中心城区")
+	_map_picker.set_item_disabled(LobbyState.Map.CENTRAL_CITY, not _city_available())
+	for label: String in ORIGINAL_MAPS.values():
+		_map_picker.add_item(label)
+		var i := _map_picker.item_count - 1
+		_map_picker.set_item_disabled(i, _city_overlay.is_empty() or _original_map_ids[i - LobbyState.Map.DESERT_TOWNS] < 0)
+	_map_picker.add_item("钢铁长廊 21:9")
+	_map_picker.set_item_disabled(LobbyState.Map.CORRIDOR, not _city_available())
+	_map_picker.select(LobbyState.Map.VILLAGE)
+	_row(basic_card, "地图", _map_picker)
+	_map_picker.item_selected.connect(_map_selected)
+	_map_size = OptionButton.new()
+	_set_map_sizes(LobbyState.LARGE)
+	_row(basic_card, "地图大小", _map_size)
+	_fog = CheckBox.new()
+	_fog.text = "开启"
+	_fog.button_pressed = true
+	_row(basic_card, "战争迷雾", _fog)
+	_tickets = _spin(econ_card, "每队起始票数", 50, 1000, 300)
+	_supply = _spin(econ_card, "开局补给", 0, 20000, 840)
+	_unit_cap = _spin(econ_card, "每席兵员上限", LobbyState.MIN_UNIT_CAP, LobbyState.MAX_UNIT_CAP, LobbyState.DEFAULT_UNIT_CAP)
+	_unit_cap.tooltip_text = "每名参战玩家和每个 AI 席位独立计数，包括已出场及正在训练的兵员"
+	_base_spacing = _spin(econ_card, "前线基地禁建距离", LobbyState.BASE_SPACING_MIN, LobbyState.BASE_SPACING_MAX, LobbyState.BASE_SPACING_DEFAULT)
+	_base_spacing.step = 5
+	_base_spacing.suffix = "%"
+	_base_spacing.tooltip_text = "按原版禁止建设第二座基地的距离计算，100% 为原版"
+	_supply_limit = OptionButton.new()
+	for cap: int in LobbyState.SUPPLY_LIMITS:
+		_supply_limit.add_item("原版" if cap == 0 else str(cap), cap)
+	_supply_limit.select(_supply_limit.get_item_index(LobbyState.SUPPLY_LIMIT_DEFAULT))
+	_supply_limit.tooltip_text = "每席每 60 秒通过补给车交货获得的补给上限"
+	_row(econ_card, "每席每分钟补给上限", _supply_limit)
+	_supply_limit.item_selected.connect(func(_index: int): _setup_changed())
+	_fire_cap = CheckBox.new()
+	_row(fire_card, "限制每席曲射火力", _fire_cap)
+	_gun_cap = _spin(fire_card, "火炮上限", 0, LobbyState.MAX_FIRE_CAP, 3)
+	_rocket_cap = _spin(fire_card, "火箭炮上限", 0, LobbyState.MAX_FIRE_CAP, 2)
+	_missile_cap = _spin(fire_card, "战术导弹车上限", 0, LobbyState.MAX_FIRE_CAP, 1)
+	_scout = CheckBox.new()
+	_row(fire_card, "真人开局获得侦察车", _scout)
+	_grace = _spin(fire_card, "备战倒计时（分钟）", 0, 30, 0)
+	_grace.step = 0.5
+	_map_size.item_selected.connect(func(_id: int): _setup_changed())
+	for field: SpinBox in [_tickets, _supply, _ai_supply, _grace, _unit_cap, _base_spacing, _gun_cap, _rocket_cap, _missile_cap]:
+		field.value_changed.connect(func(_value: float): _setup_changed())
+	_fog.toggled.connect(func(_on: bool): _setup_changed())
+	_fire_cap.toggled.connect(func(_on: bool): _setup_changed())
+	_scout.toggled.connect(func(_on: bool): _setup_changed())
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override("separation", 10)
+	column.add_child(actions)
+	_ready_button = _button(actions, "准备", _toggle_ready)
+	_style_button(_ready_button, Color(0.16, 0.30, 0.44), Color(0.22, 0.40, 0.58), Color(0.40, 0.64, 0.86))
+	_start_button = _button(actions, "开始对局", _start)
+	_style_button(_start_button, Color(0.16, 0.42, 0.26), Color(0.21, 0.54, 0.34), Color(0.40, 0.78, 0.52), Color(0.94, 1.0, 0.95))
+	_leave_button = _button(actions, "退出房间", _leave)
+	_style_button(_leave_button, Color(0.32, 0.14, 0.14), Color(0.46, 0.19, 0.19), Color(0.68, 0.32, 0.32), Color(1.0, 0.88, 0.88))
+	var mod_path := (get_script() as Script).resource_path.get_base_dir()
+	var battle_script := load(mod_path.path_join("battle.gd")) as Script
+	if battle_script != null:
+		_battle = battle_script.new() as Node
+		add_child(_battle)
+	_refresh()
+	_panel.hide()
+
+
+func _build_seats(panel: VBoxContainer) -> void:
+	for i in COLOUR_LABELS.size():
+		var image := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+		image.fill(LobbyState.PALETTE[i])
+		_colour_icons.append(ImageTexture.create_from_image(image))
+	_seating_hint = Label.new()
+	_seating_hint.add_theme_font_size_override("font_size", 12)
+	_seating_hint.add_theme_color_override("font_color", Color(0.65, 0.71, 0.78))
+	panel.add_child(_seating_hint)
+	for i in LobbyState.MAX_PLAYERS:
+		if i in TEAM_HEADER_ROWS:
+			var header := HBoxContainer.new()
+			header.add_theme_constant_override("separation", 8)
+			var team_title := Label.new()
+			team_title.text = "A 队 · 暖色" if i == 0 else "B 队 · 冷色"
+			team_title.add_theme_font_size_override("font_size", 13)
+			team_title.add_theme_color_override("font_color", TEAM_ACCENTS[int(i != 0)])
+			header.add_child(team_title)
+			var line := HSeparator.new()
+			line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			header.add_child(line)
+			panel.add_child(header)
+			_team_headers.append(header)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _make_box(Color(0.125, 0.148, 0.18, 0.86), Color(0.22, 0.26, 0.33, 0.7), 6, 1, 10, 5))
+		panel.add_child(card)
+		_seat_cards.append(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+		_seat_rows.append(row)
+		var slot := Label.new()
+		slot.custom_minimum_size.x = 58
+		row.add_child(slot)
+		_seat_labels.append(slot)
+		var dot := Label.new()
+		dot.text = "●"
+		row.add_child(dot)
+		_seat_colours.append(dot)
+		var name := Label.new()
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(name)
+		_seat_names.append(name)
+		# Inline per-AI controls right between "电脑" and faction picker!
+		var ai_box := HBoxContainer.new()
+		ai_box.add_theme_constant_override("separation", 5)
+		row.add_child(ai_box)
+		_seat_ai_boxes.append(ai_box)
+		var aggr := OptionButton.new()
+		for lbl: String in ["保守", "标准", "积极"]:
+			aggr.add_item(lbl)
+		aggr.select(1)
+		aggr.tooltip_text = "该 AI 席位的进攻与扩建积极性"
+		aggr.item_selected.connect(func(_idx: int): _setup_changed())
+		ai_box.add_child(aggr)
+		_seat_ai_aggr.append(aggr)
+		var sup := SpinBox.new()
+		sup.min_value = 50
+		sup.max_value = 400
+		sup.step = 25
+		sup.value = 100
+		sup.suffix = "%"
+		sup.custom_minimum_size.x = 76
+		sup.tooltip_text = "该 AI 席位的补给倍率（%）"
+		sup.value_changed.connect(func(_v: float): _setup_changed())
+		ai_box.add_child(sup)
+		_seat_ai_supply.append(sup)
+		var lim := OptionButton.new()
+		lim.add_item("全单位")
+		lim.add_item("不出载具")
+		lim.tooltip_text = "限制该 AI 席位的新载具与直升机（保留补给车）"
+		lim.item_selected.connect(func(_idx: int): _setup_changed())
+		ai_box.add_child(lim)
+		_seat_ai_limit.append(lim)
+		var faction := OptionButton.new()
+		for caption in FACTION_LABELS:
+			faction.add_item(caption)
+		faction.set_item_tooltip(LobbyState.Army.CHINA, "中国载具外观，使用原版武器与俄军基础装备。")
+		faction.item_selected.connect(_choose_faction.bind(i))
+		row.add_child(faction)
+		_seat_factions.append(faction)
+		var state := Label.new()
+		state.custom_minimum_size.x = 64
+		state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(state)
+		_seat_statuses.append(state)
+		var ai_colour := _colour_picker()
+		ai_colour.tooltip_text = "电脑席位颜色，由房主设置"
+		ai_colour.item_selected.connect(_choose_ai_colour.bind(i))
+		row.add_child(ai_colour)
+		_ai_colour_pickers.append(ai_colour)
+		var mode := OptionButton.new()
+		for label in ["开放", "AI", "关闭"]:
+			mode.add_item(label)
+		mode.item_selected.connect(_change_slot.bind(i))
+		row.add_child(mode)
+		_seat_modes.append(mode)
+		_seat_buttons.append(_button(row, "入座", _choose_seat.bind(i)))
+	_build_ai_settings(panel)
+	_waiting_players = Label.new()
+	_waiting_players.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_waiting_players.add_theme_color_override("font_color", Color(0.86, 0.74, 0.44))
+	panel.add_child(_waiting_players)
+	_colour_row = HBoxContainer.new()
+	_colour_row.add_theme_constant_override("separation", 10)
+	panel.add_child(_colour_row)
+	var caption := Label.new()
+	caption.text = "我的颜色"
+	_colour_row.add_child(caption)
+	_personal_colour = _colour_picker()
+	_personal_colour.item_selected.connect(_choose_colour)
+	_colour_row.add_child(_personal_colour)
+
+
+func _build_ai_settings(parent: VBoxContainer) -> void:
+	# Keep hidden master fields inside the scene tree (prevents orphan node leaks) for rule sync;
+	# real per-AI controls live inline on every AI seat row.
+	var hidden_holder := HBoxContainer.new()
+	hidden_holder.visible = false
+	parent.add_child(hidden_holder)
+	_allied_ai = OptionButton.new()
+	for label: String in ["保守", "标准", "积极"]:
+		_allied_ai.add_item(label)
+	_allied_ai.select(1)
+	hidden_holder.add_child(_allied_ai)
+	_ai_supply = SpinBox.new()
+	_ai_supply.min_value = 50
+	_ai_supply.max_value = 400
+	_ai_supply.value = 100
+	hidden_holder.add_child(_ai_supply)
+	_ai_limit = OptionButton.new()
+	_ai_limit.add_item("全单位")
+	_ai_limit.add_item("不出载具")
+	hidden_holder.add_child(_ai_limit)
+
+
+func _colour_picker() -> OptionButton:
+	var picker := OptionButton.new()
+	for i in COLOUR_LABELS.size():
+		picker.add_icon_item(_colour_icons[i], COLOUR_LABELS[i])
+	return picker
+
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+
+func _row(parent: VBoxContainer, caption: String, field: Control) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = caption
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	field.custom_minimum_size.x = 120
+	row.add_child(field)
+	parent.add_child(row)
+
+
+func _spin(parent: VBoxContainer, caption: String, minimum: int, maximum: int, value: int) -> SpinBox:
+	var field := SpinBox.new()
+	field.min_value = minimum
+	field.max_value = maximum
+	field.value = value
+	_row(parent, caption, field)
+	return field
+
+
+func _menu() -> Node:
+	var game := get_tree().current_scene
+	if game == null or not game.has_method("net_build_match"):
+		return null
+	var menu := game.get("tester_menu") as CanvasLayer
+	return game if is_instance_valid(menu) and menu.visible else null
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F10):
+		return
+	if _menu() == null:
+		return
+	if _panel.visible:
+		_panel.hide()
+	else:
+		if not _settings_initialized:
+			_settings_initialized = true
+			var grace := get_tree().root.find_child("Mod*_ai_grace", false, false)
+			if is_instance_valid(grace) and grace.get("conf") is Dictionary:
+				_grace.value = float(grace.get("conf").get("grace_minutes", 0))
+		_sync_room()
+		_refresh()
+		_panel.show()
+	get_viewport().set_input_as_handled()
+
+
+func _host() -> void:
+	_connect_room(Room.HOST, "")
+
+
+func _update_discovery() -> void:
+	set_process(_panel.visible or _room != Room.NONE)
+	var wanted: bool = _panel.visible and _room == Room.NONE and _net.get("role") == _offline and _menu() != null
+	if not wanted:
+		_stop_discovery()
+		return
+	if is_instance_valid(_scan_session):
+		return
+	_scan_session = _net.get("session") as Node
+	if _scan_session != null:
+		_scan_session.connect("peers_changed", _refresh_discovery)
+		_listen_lan()
+	_refresh_discovery()
+
+
+func _listen_lan() -> void:
+	_scan_session.call("listen_lan", true)
+	_scan_retry_at = Time.get_ticks_msec() + 2000
+
+
+func _stop_discovery() -> void:
+	if is_instance_valid(_scan_session):
+		_scan_session.disconnect("peers_changed", _refresh_discovery)
+		_scan_session.call("listen_lan", false)
+	_scan_session = null
+
+
+func _refresh_discovery() -> void:
+	var previous := _selected_address()
+	_rooms.clear()
+	if is_instance_valid(_scan_session):
+		var available: Dictionary = _scan_session.get("lan_hosts")
+		var protocol: int = _net.get_script_constant_map().get("PROTOCOL", -1)
+		for ip: String in available:
+			var info: Dictionary = available[ip]
+			var port := int(info.get("port", 0))
+			if int(info.get("proto", -1)) != protocol or bool(info.get("match", false)):
+				continue
+			if not ip.is_valid_ip_address() or ip.contains(":") or not _valid_port(port):
+				continue
+			var address := "%s:%d" % [ip, port]
+			var name := str(info.get("name", "房间")).replace("\n", " ").replace("\r", " ").left(32)
+			_rooms.add_item("%s  ·  %s" % [name, address])
+			var index := _rooms.item_count - 1
+			_rooms.set_item_metadata(index, address)
+			if address == previous:
+				_rooms.select(index)
+	if _rooms.item_count == 0:
+		var bind_failed := is_instance_valid(_scan_session) and _scan_session.get("_listen") == null
+		_rooms.add_item("等待局域网搜索，可手动输入 IPv4" if bind_failed else "正在搜索局域网 / 虚拟局域网房间…")
+		_rooms.set_item_metadata(0, "")
+
+
+func _selected_address() -> String:
+	if _rooms.selected < 0:
+		return ""
+	return str(_rooms.get_item_metadata(_rooms.selected))
+
+
+func _valid_port(port: int) -> bool:
+	return port >= int(_port.min_value) and port <= int(_port.max_value)
+
+
+func _join() -> void:
+	if _room != Room.NONE or _menu() == null:
+		return
+	var address := _address.text.strip_edges()
+	if address.is_empty():
+		address = _selected_address()
+	if address.is_empty():
+		_status.text = "还未找到房间。请让房主先开房，或直接输入房主的局域网 IPv4。"
+		return
+	var port := int(_port.value)
+	if address.contains(":"):
+		var endpoint := address.split(":", true, 2)
+		if endpoint.size() != 2 or not endpoint[1].is_valid_int():
+			_status.text = "请输入房主的局域网 IPv4 或 IPv4:端口。"
+			return
+		port = int(endpoint[1])
+		if not _valid_port(port):
+			_status.text = "联机端口应在 %d–%d 之间。" % [int(_port.min_value), int(_port.max_value)]
+			return
+		address = endpoint[0]
+	if address.is_valid_ip_address() and not address.contains(":"):
+		_port.value = port
+		_connect_room(Room.GUEST, address)
+		return
+	_status.text = "请填写房主的局域网 IPv4 地址（如 26.x.x.x 或 192.168.x.x）。"
+
+
+func _connect_room(room: Room, address: String) -> void:
+	var game := _menu()
+	if game == null or _room != Room.NONE or _net.get("role") != _offline:
+		return
+	var session: Node = _net.get("session")
+	var net_game := game.get_node_or_null("NetGame")
+	if session == null or net_game == null or not net_game.has_method("_check_schema"):
+		_status.text = "原版联机组件尚未就绪。"
+		return
+	net_game.call("_check_schema")
+	_stop_discovery()
+	var port := int(_port.value)
+	var nickname := LobbyState.steam_nickname(game)
+	session.set("my_name", nickname.left(24) if not nickname.is_empty() else ("房主" if room == Room.HOST else "玩家"))
+	var result: int
+	if room == Room.HOST:
+		result = session.call("host", port, false, false)
+		if result == OK:
+			result = _expand_enet_host(session, port)
+			if result != OK:
+				session.call("stop", "无法开启扩展席位房间。")
+	else:
+		result = session.call("join", address, port)
+	if result != OK:
+		_status.text = "连接失败（UDP %d）。%s" % [port, error_string(result)]
+		_refresh()
+		_update_discovery()
+		return
+	_session = session
+	_room = room
+	if room == Room.GUEST:
+		_saved_setup = _setup()
+		_saved_slots = _lobby.slots.duplicate()
+		_saved_factions = _lobby.team_factions.duplicate()
+		_saved_ai_colours = _lobby.ai_colours.duplicate()
+	_lobby.attach(_net, _session, room == Room.HOST, _waiting, nickname)
+	_session.connect("closed", _closed)
+	_session.connect("peers_changed", _peers_changed)
+	_session.connect("match_offered", _guest_match_offered)
+	_session.connect("match_ended", _match_ended)
+	_old_picks = _colours.get("picked")
+	_old_rows = _team_roster.get("test_rows")
+	if _battle != null:
+		_battle.call("attach", _session, room == Room.HOST)
+	if room == Room.HOST:
+		_status.text = "已开房，UDP %d。" % port
+	else:
+		_join_deadline = Time.get_ticks_msec() + 20000
+		_status.text = "正在建立连接…"
+	set_process(true)
+	_peers_changed()
+
+
+func _expand_enet_host(session: Node, port: int) -> int:
+	var peer := session.get("_peer") as ENetMultiplayerPeer
+	if peer == null:
+		return ERR_UNAVAILABLE
+	# Keep the same peer object and signal connections, while no guests are connected yet.
+	peer.close()
+	return peer.create_server(port, LobbyState.MAX_PLAYERS - 1)
+
+
+func _waiting_peers() -> Array[int]:
+	var peers: Array[int] = []
+	if _room != Room.HOST or not is_instance_valid(_session):
+		return peers
+	var clients: Dictionary = _session.get("clients")
+	for id in clients:
+		if int(clients[id].get("stage", -1)) == _waiting:
+			peers.append(int(id))
+			if peers.size() == _seat_limit() - 1:
+				break
+	return peers
+
+
+func _setup() -> PackedInt32Array:
+	var first_ai := _first_ai_seat()
+	var rep_aggr := _seat_ai_aggr[first_ai].selected if first_ai >= 0 else _allied_ai.selected
+	var rep_sup := int(_seat_ai_supply[first_ai].value) if first_ai >= 0 else int(_ai_supply.value)
+	var rep_lim := _seat_ai_limit[first_ai].selected if first_ai >= 0 else _ai_limit.selected
+	return PackedInt32Array([
+		_map_size.get_selected_id(), int(_tickets.value), int(_supply.value),
+		rep_sup, int(_grace.value * 60.0), int(_fog.button_pressed),
+		_match_mode.selected, int(_unit_cap.value), _map_picker.selected,
+		int(_base_spacing.value), _supply_limit.get_selected_id(),
+		int(_fire_cap.button_pressed), int(_gun_cap.value), int(_rocket_cap.value),
+		int(_missile_cap.value), int(_scout.button_pressed), rep_aggr, rep_lim,
+	])
+
+
+func _first_ai_seat() -> int:
+	var computers := _lobby.resolved_ai_colours()
+	for i in _seat_limit():
+		if computers.has(i):
+			return i
+	return -1
+
+
+func _show_setup(values: PackedInt32Array) -> void:
+	var size := values[LobbyState.MAP_SIZE_RULE]
+	if _map_picker.selected != values[LobbyState.MAP_RULE]:
+		_map_picker.select(values[LobbyState.MAP_RULE])
+		_set_map_sizes(size)
+	else:
+		_map_size.select(_map_size.get_item_index(size))
+	_tickets.set_value_no_signal(values[1])
+	_supply.set_value_no_signal(values[2])
+	_ai_supply.set_value_no_signal(values[3])
+	_grace.set_value_no_signal(values[4] / 60.0)
+	_fog.set_pressed_no_signal(values[5] != 0)
+	_match_mode.select(clampi(values[LobbyState.MODE_RULE], LobbyState.Mode.TWO_V_TWO, LobbyState.Mode.EIGHT_WAY))
+	_unit_cap.set_value_no_signal(values[LobbyState.UNIT_CAP_RULE])
+	_base_spacing.set_value_no_signal(values[LobbyState.BASE_SPACING_RULE])
+	_supply_limit.select(_supply_limit.get_item_index(values[LobbyState.SUPPLY_LIMIT_RULE]))
+	_fire_cap.set_pressed_no_signal(values[LobbyState.FIRE_CAP_RULE] != 0)
+	_gun_cap.set_value_no_signal(values[LobbyState.GUN_CAP_RULE])
+	_rocket_cap.set_value_no_signal(values[LobbyState.ROCKET_CAP_RULE])
+	_missile_cap.set_value_no_signal(values[LobbyState.MISSILE_CAP_RULE])
+	_scout.set_pressed_no_signal(values[LobbyState.SCOUT_RULE] != 0)
+	_allied_ai.select(values[LobbyState.ALLIED_AI_RULE])
+	_ai_limit.select(values[LobbyState.AI_LIMIT_RULE])
+	if _room == Room.GUEST:
+		for i in LobbyState.MAX_PLAYERS:
+			_seat_ai_aggr[i].select(values[LobbyState.ALLIED_AI_RULE])
+			_seat_ai_supply[i].set_value_no_signal(values[3])
+			_seat_ai_limit[i].select(values[LobbyState.AI_LIMIT_RULE])
+
+
+func _city_available() -> bool:
+	return _city_layout >= 0 and _grass_style >= 0
+
+
+func _set_map_sizes(size: int) -> void:
+	_map_size.clear()
+	if _map_picker.selected == LobbyState.Map.CENTRAL_CITY:
+		_map_size.add_item("大", LobbyState.LARGE)
+		_map_size.set_item_tooltip(0, "3 个占领点")
+		_map_size.add_item("特大", LobbyState.EXTRA_LARGE)
+		_map_size.set_item_tooltip(1, "5 个占领点")
+	elif _map_picker.selected == LobbyState.Map.CORRIDOR:
+		_map_size.add_item("标准 840×360", LobbyState.LARGE)
+		_map_size.set_item_tooltip(0, "21:9 狭长走廊 · 3 个线性占领点")
+		_map_size.add_item("超大 1188×508", LobbyState.EXTRA_LARGE)
+		_map_size.set_item_tooltip(1, "21:9 超长纵深走廊 · 5 个线性占领点")
+	else:
+		for label: String in ["小", "中", "大"]:
+			_map_size.add_item(label)
+		if _map_picker.selected == LobbyState.Map.VILLAGE:
+			_map_size.add_item("超大")
+			_map_size.set_item_disabled(LobbyState.EXTRA_LARGE, _extra_large_step < 0 or _generated_map_id < 0)
+			if _extra_large_step >= 0:
+				_map_size.set_item_tooltip(LobbyState.EXTRA_LARGE, "约 %.2f 公里见方 · 6 个占领点" % float(_east_towns.call("across_km", 1)))
+	var index := _map_size.get_item_index(size)
+	if index < 0 or _map_size.is_item_disabled(index):
+		index = _map_size.get_item_index(LobbyState.LARGE)
+	_map_size.select(index)
+
+
+func _map_selected(_index: int) -> void:
+	_set_map_sizes(_map_size.get_selected_id())
+	_setup_changed()
+
+
+func _sync_room() -> void:
+	if _room == Room.HOST and not _starting and _menu() != null:
+		_lobby.sync_room(_waiting_peers(), _setup())
+
+
+func _setup_changed() -> void:
+	_sync_room()
+	_refresh()
+
+
+func _mode_selected(mode: int) -> void:
+	if _room == Room.NONE:
+		_lobby.configure_slots(mode)
+	elif _room == Room.HOST and _session.get("clients").size() >= LobbyState.player_limit(mode):
+		_match_mode.select(_lobby.mode)
+	_setup_changed()
+
+
+func _free_for_all() -> bool:
+	return LobbyState.free_for_all(_match_mode.selected)
+
+
+func _seat_limit() -> int:
+	return LobbyState.player_limit(_match_mode.selected)
+
+
+func _seat_caption(seat: int) -> String:
+	if _free_for_all():
+		return "%d 队" % (seat + 1)
+	var team := LobbyState.team_for_seat(seat, _match_mode.selected)
+	return "%s%d 席" % ["A" if team == 0 else "B", seat % LobbyState.side_size(_match_mode.selected) + 1]
+
+
+func _peers_changed() -> void:
+	if _room == Room.HOST and not _starting:
+		var clients: Dictionary = _session.get("clients")
+		var peer := _session.get("_peer") as MultiplayerPeer
+		if peer != null and clients.size() >= _seat_limit():
+			for id in clients.keys().slice(_seat_limit() - 1):
+				peer.disconnect_peer(int(id))
+	_sync_room()
+	_refresh()
+
+
+func _toggle_ready() -> void:
+	if _room != Room.NONE and not _starting and _menu() != null:
+		_lobby.toggle_ready()
+
+
+func _change_slot(kind: int, seat: int) -> void:
+	if _room != Room.GUEST and not _starting and _menu() != null and not _free_for_all():
+		_lobby.set_slot(seat, kind)
+
+
+func _choose_seat(seat: int) -> void:
+	if _room != Room.NONE and not _starting and _menu() != null:
+		_lobby.choose_seat(seat)
+
+
+func _choose_colour(colour: int) -> void:
+	if _room != Room.NONE and not _starting and _menu() != null:
+		_lobby.choose_colour(colour)
+
+
+func _choose_faction(faction: int, seat: int) -> void:
+	if _starting or _menu() == null:
+		return
+	var occupant := _lobby.occupant(seat)
+	if _room != Room.NONE and occupant != 0 and occupant == _lobby.local_peer():
+		_lobby.choose_faction(faction)
+	elif _room != Room.GUEST and occupant == 0:
+		_lobby.set_ai_faction(seat, faction)
+
+
+func _choose_ai_colour(colour: int, seat: int) -> void:
+	if _room != Room.GUEST and not _starting and _menu() != null:
+		_lobby.set_ai_colour(seat, colour)
+
+
+func _lobby_changed() -> void:
+	if _room == Room.GUEST and _lobby.rules.size() == LobbyState.RULE_COUNT:
+		_show_setup(_lobby.rules)
+	_refresh()
+
+
+func _refresh_seats(editable: bool) -> void:
+	var me := _lobby.local_peer() if _room != Room.NONE else 0
+	var can_choose := _room != Room.NONE and not _starting and _lobby.can_choose()
+	var free_for_all := _free_for_all()
+	var layout := _match_mode.selected
+	var side_size := LobbyState.side_size(layout)
+	var computers := _lobby.resolved_ai_colours()
+	_seating_hint.text = "每席各自一队，可独立选择乌军或俄军。" if free_for_all else "同队共用装备，席位颜色按队伍区分。"
+	for index in _team_headers.size():
+		_team_headers[index].visible = not free_for_all and TEAM_HEADER_ROWS[index] in [0, side_size]
+	for i in LobbyState.MAX_PLAYERS:
+		var visible_seat := i < _seat_limit()
+		_seat_cards[i].visible = visible_seat
+		_seat_rows[i].visible = visible_seat
+		if not visible_seat:
+			continue
+		var id := _lobby.occupant(i)
+		var kind: int = _lobby.slots[i]
+		_seat_modes[i].select(kind)
+		var team := LobbyState.team_for_seat(i, layout)
+		var card_bg := Color(0.125, 0.145, 0.175, 0.88) if free_for_all else (
+			Color(0.165, 0.135, 0.125, 0.88) if team == 0 else Color(0.115, 0.148, 0.188, 0.88))
+		var card_bd := Color(0.24, 0.28, 0.34, 0.72) if free_for_all else (
+			Color(0.46, 0.34, 0.24, 0.65) if team == 0 else Color(0.25, 0.38, 0.52, 0.65))
+		_seat_cards[i].add_theme_stylebox_override("panel", _make_box(card_bg, card_bd, 6, 1, 10, 5))
+		var seat_colour: int = int(computers.get(i, LobbyState.AUTO_COLOUR)) if id == 0 else int(_lobby.players[id].colour)
+		var named := free_for_all and seat_colour < COLOUR_LABELS.size()
+		_seat_labels[i].text = _colour_team_name(seat_colour) if named else _seat_caption(i)
+		_seat_labels[i].add_theme_color_override("font_color", LobbyState.PALETTE[seat_colour] if named else (Color.WHITE if free_for_all else TEAM_ACCENTS[team]))
+		_seat_modes[i].visible = editable and id == 0 and not free_for_all
+		_seat_factions[i].select(_lobby.team_factions[team])
+		_seat_factions[i].tooltip_text = "此队装备" if free_for_all else "全队装备，同队一起切换"
+		var is_ai := computers.has(i)
+		var edit_ai := editable and is_ai
+		_seat_ai_boxes[i].visible = is_ai
+		_seat_ai_aggr[i].disabled = not edit_ai
+		_seat_ai_supply[i].editable = edit_ai
+		_seat_ai_limit[i].disabled = not edit_ai
+		_seat_factions[i].disabled = not (edit_ai or (can_choose and id != 0 and id == me))
+		_seat_factions[i].visible = free_for_all or kind != LobbyState.Slot.CLOSED
+		_seat_buttons[i].visible = _room != Room.NONE
+		_seat_buttons[i].disabled = not can_choose or id != 0 or kind == LobbyState.Slot.CLOSED
+		_seat_buttons[i].text = "已入座" if id != 0 and id == me else "入座"
+		_seat_colours[i].visible = id != 0
+		_seat_statuses[i].visible = not is_ai
+		var picker := _ai_colour_pickers[i]
+		picker.visible = is_ai
+		picker.disabled = not edit_ai
+		if is_ai:
+			picker.select(computers[i])
+			var taken := _lobby.colours_in_use(0, i)
+			for colour in picker.item_count:
+				picker.set_item_disabled(colour, taken.has(colour) or not LobbyState.valid_colour(i, colour, layout))
+		if id == 0:
+			_seat_names[i].text = "开局由 AI 补位" if free_for_all else ["等待玩家", "电脑", "已关闭"][kind]
+			_seat_statuses[i].text = ""
+		else:
+			var player: Dictionary = _lobby.players[id]
+			var label := _lobby.display_name(id)
+			if id == me:
+				label += "（你）"
+			_seat_names[i].text = label
+			_seat_colours[i].modulate = LobbyState.PALETTE[int(player.colour)]
+			_seat_statuses[i].text = "等待开始" if _lobby.starting else ["同步中", "未准备", "已准备"][player.state]
+			var st_palette: Array[Color] = [Color(0.68, 0.74, 0.82), Color(0.96, 0.78, 0.42), Color(0.46, 0.90, 0.62)]
+			var st_col: Color = Color(0.54, 0.82, 1.0) if _lobby.starting else st_palette[clampi(int(player.state), 0, 2)]
+			_seat_statuses[i].add_theme_color_override("font_color", st_col)
+		_seat_names[i].tooltip_text = _seat_names[i].text
+	var waiting := PackedStringArray()
+	for id: int in _lobby.players:
+		var player: Dictionary = _lobby.players[id]
+		if player.seat < 0:
+			waiting.append(_lobby.display_name(id))
+	_waiting_players.visible = not waiting.is_empty()
+	_waiting_players.text = "未入座  " + "、".join(waiting)
+	var my_seat := int(_lobby.players.get(me, {}).get("seat", -1))
+	_colour_row.visible = _room != Room.NONE and my_seat >= 0
+	_personal_colour.disabled = not can_choose or my_seat < 0
+	var taken := _lobby.colours_in_use(me)
+	for i in _personal_colour.item_count:
+		_personal_colour.set_item_disabled(i, taken.has(i) or not LobbyState.valid_colour(my_seat, i, layout))
+	if my_seat >= 0:
+		_personal_colour.select(_lobby.players[me].colour)
+
+
+func _active_seat(seat: int) -> bool:
+	return _free_for_all() or _lobby.occupant(seat) != 0 or _lobby.slots[seat] == LobbyState.Slot.COMPUTER
+
+
+func _start_problem(peers: Array[int]) -> String:
+	if _session.get("clients").size() != peers.size():
+		return "等待正在连接的玩家。"
+	if LobbyState.Army.CHINA in _lobby.team_factions:
+		var armor := get_tree().root.find_child("Mod*_china_armor_preview", false, false)
+		if armor == null or not armor.has_method("set_china_teams"):
+			return "中国阵营需要安装中国装甲载具 MOD。"
+	if _free_for_all():
+		return "" if _lobby.all_ready() else "等待所有玩家入座并准备。"
+	var side_size := LobbyState.side_size(_match_mode.selected)
+	for first in [0, side_size]:
+		if not _active_seat(first):
+			return "A 队和 B 队都需要至少一个席位。"
+		for seat in range(first + 1, first + side_size):
+			if _active_seat(seat) and not _active_seat(seat - 1):
+				return "%s 有人上场时，请先填满 %s。" % [_seat_caption(seat), _seat_caption(seat - 1)]
+	for i in _seat_limit():
+		if _lobby.slots[i] == LobbyState.Slot.OPEN and _lobby.occupant(i) == 0:
+			return "等待 %s 入座，或将它改为 AI / 关闭。" % _seat_caption(i)
+	if _lobby.slots.has(LobbyState.Slot.COMPUTER) and _battle == null:
+		return "合作对局组件未能加载。"
+	for player: Dictionary in _lobby.players.values():
+		if player.seat < 0:
+			return "等待所有玩家入座。"
+	if not _lobby.all_ready():
+		return "等待所有玩家准备。"
+	return ""
+
+
+func _refresh() -> void:
+	var idle: bool = _room == Room.NONE and _net.get("role") == _offline
+	var editable := idle or (_room == Room.HOST and not _starting and _menu() != null)
+	_connection.visible = _room == Room.NONE
+	_port.editable = idle
+	_address.editable = idle
+	_rooms.disabled = not idle
+	_map_size.disabled = not editable
+	_map_picker.disabled = not editable
+	_supply_limit.disabled = not editable
+	_base_spacing.editable = editable
+	_match_mode.disabled = not editable
+	var room_size: int = _session.get("clients").size() + 1 if _room == Room.HOST else 0
+	for mode in _match_mode.item_count:
+		_match_mode.set_item_disabled(mode, room_size > LobbyState.player_limit(mode))
+	for field in [_tickets, _supply, _unit_cap]:
+		field.editable = editable
+	_ai_supply.editable = editable and (not _free_for_all() or _lobby.players.size() < _seat_limit())
+	_grace.editable = editable and (not _free_for_all() or room_size <= 1)
+	_fog.disabled = not editable
+	_fire_cap.disabled = not editable
+	_scout.disabled = not editable
+	_allied_ai.disabled = not editable
+	_ai_limit.disabled = not editable
+	for field: SpinBox in [_gun_cap, _rocket_cap, _missile_cap]:
+		field.editable = editable and _fire_cap.button_pressed
+	_host_button.disabled = not idle
+	_join_button.disabled = not idle
+	_ready_button.disabled = _room == Room.NONE or _starting or not _lobby.can_prepare()
+	_ready_button.visible = _room != Room.NONE
+	if _lobby.starting:
+		_ready_button.text = "等待开始"
+	else:
+		_ready_button.text = "取消准备" if _room != Room.NONE and _lobby.is_ready(_lobby.local_peer()) else "准备"
+	_start_button.disabled = true
+	_start_button.visible = _room == Room.HOST
+	_leave_button.disabled = _starting or _room == Room.NONE
+	_leave_button.visible = _room != Room.NONE
+	_refresh_seats(editable)
+	if _room == Room.HOST and not _starting:
+		var peer := _session.get("_peer") as MultiplayerPeer
+		var count: int = _session.get("clients").size()
+		if peer != null:
+			peer.refuse_new_connections = count >= _seat_limit() - 1
+		var problem := _start_problem(_waiting_peers())
+		_start_button.disabled = not problem.is_empty() or _menu() == null
+		var ready_text := "所有玩家已准备。"
+		var bots := _seat_limit() - _lobby.players.size()
+		if _free_for_all() and bots > 0:
+			ready_text = "所有玩家已准备，开局补入 %d 支 AI 队伍。" % bots
+		_status.text = "UDP %d · %s" % [int(_port.value), ready_text if problem.is_empty() else problem]
+	elif _room == Room.GUEST and _lobby.revision > 0:
+		_status.text = "等待开始，房主正在加载对局…" if _lobby.starting else "已加入房间。准备后等待房主开始。"
+
+
+func _process(_delta: float) -> void:
+	if _menu() == null:
+		_panel.hide()
+	if is_instance_valid(_scan_session) and _scan_session.get("_listen") == null and Time.get_ticks_msec() >= _scan_retry_at:
+		_listen_lan()
+		_refresh_discovery()
+	_lobby.tick()
+	if _room != Room.GUEST or _join_deadline == 0 or not is_instance_valid(_session):
+		return
+	if _lobby.revision > 0:
+		_join_deadline = 0
+	elif Time.get_ticks_msec() >= _join_deadline:
+		var connected := int(_session.get("stage")) == _waiting
+		_session.call("stop", "大厅同步超时。请确认房主也在使用 v%s。" % VERSION if connected else "连接超时。请确认双方在同一个 UU 房间。")
+	elif int(_session.get("stage")) == _waiting:
+		_status.text = "正在同步席位和 Steam 昵称…"
+
+
+func _start() -> void:
+	var game := _menu()
+	if game == null or _room != Room.HOST or _starting:
+		return
+	_sync_room()
+	var peers := _waiting_peers()
+	if not _start_problem(peers).is_empty():
+		return
+	var match_settings: Object = _config.new()
+	match_settings.set("mode", _rts)
+	match_settings.set("rts_rules", _conquest)
+	match_settings.set("rts_tickets", int(_tickets.value))
+	match_settings.set("rts_supply", int(_supply.value))
+	match_settings.set("ai_supply", int(_ai_supply.value))
+	match_settings.set("graphics", game.get("cfg").get("graphics"))
+	match_settings.set("fps_cap", game.get("cfg").get("fps_cap"))
+	match_settings.set("rts_fog", _fog.button_pressed)
+	var size := _map_size.get_selected_id()
+	var map := _map_picker.selected
+	var free_for_all := _free_for_all()
+	var layout := _match_mode.selected
+	var teams := _seat_limit() if free_for_all else 2
+	if map == LobbyState.Map.CORRIDOR:
+		if not _city_available():
+			_status.text = "21:9 长廊地图未能加载，请重新安装整合包。"
+			return
+		CentralCity.configure_corridor(match_settings, size == LobbyState.EXTRA_LARGE, _city_layout, _grass_style, teams)
+	else:
+		CentralCity.reset_corridor()
+		if map >= LobbyState.Map.DESERT_TOWNS:
+			var original_id := _original_map_ids[map - LobbyState.Map.DESERT_TOWNS]
+			if _city_overlay.is_empty() or original_id < 0:
+				_status.text = "原版地图扩展未能加载，请重新安装整合包。"
+				return
+			_map_pick.call("configure", match_settings, original_id, size)
+			match_settings.set("map_seed", randi_range(1, 999999))
+		elif map == LobbyState.Map.CENTRAL_CITY:
+			if not _city_available():
+				_status.text = "中心城区未能加载，请重新安装整合包。"
+				return
+			CentralCity.configure(match_settings, size == LobbyState.EXTRA_LARGE, _city_layout, _grass_style)
+		elif size == LobbyState.EXTRA_LARGE:
+			if _extra_large_step < 0 or _generated_map_id < 0:
+				_status.text = "超大地图扩展未加载，请重新安装整合包。"
+				return
+			var code := String(_east_towns.call("code_for", _extra_large_step, randi_range(1, 999999)))
+			if String(_map_pick.call("configure", match_settings, _generated_map_id, 0, code, false)).is_empty():
+				_status.text = "无法生成超大东线村庄。"
+				return
+		else:
+			_map_pick.call("configure", match_settings, _map_id, size)
+	var counts: Array[int] = []
+	var ai: Array[int] = []
+	var humans: Array[bool] = []
+	for team in teams:
+		counts.append(0)
+		ai.append(0)
+		humans.append(false)
+	var seat_places := {}
+	var seat_ai_prefs := {}
+	var enemy_ai_supplies: Array[int] = []
+	var clients: Dictionary = _session.get("clients")
+	var solo := clients.is_empty()
+	for index in _seat_limit():
+		if not _active_seat(index):
+			continue
+		var team := LobbyState.team_for_seat(index, layout)
+		var force := counts[team]
+		counts[team] += 1
+		var name: String = _seats.call("seat_name", team, force)
+		seat_places[name] = force
+		var id := _lobby.occupant(index)
+		if id == 0:
+			ai[team] |= 1 << force
+			var pref := {
+				"aggr": _seat_ai_aggr[index].selected,
+				"supply": int(_seat_ai_supply[index].value),
+				"no_veh": _seat_ai_limit[index].selected == 1,
+			}
+			seat_ai_prefs[Vector2i(team, force)] = pref
+			enemy_ai_supplies.append(int(pref["supply"]))
+		else:
+			humans[team] = true
+			if id == LobbyState.HOST:
+				_session.set("my_team", team)
+				_session.set("my_force", force)
+			else:
+				clients[id]["seat"] = name
+				clients[id]["team"] = team
+				clients[id]["force"] = force
+				clients[id]["name"] = _lobby.display_name(id)
+	var versus := ai.all(func(mask: int): return mask == 0)
+	match_settings.call("set_seats", teams, int(counts.max()))
+	if not enemy_ai_supplies.is_empty():
+		var total_sup := 0
+		for v: int in enemy_ai_supplies:
+			total_sup += v
+		match_settings.set("ai_supply", roundi(float(total_sup) / float(enemy_ai_supplies.size())))
+	var armies: Array[int] = []
+	for team in teams:
+		armies.append(_blue if _lobby.team_factions[team] == LobbyState.Army.BLUE else _red)
+	match_settings.set("factions", armies)
+	match_settings.set("versus", versus)
+	var blocked_seats := {}
+	for key: Vector2i in seat_ai_prefs:
+		if bool(seat_ai_prefs[key]["no_veh"]):
+			blocked_seats[key] = true
+	if not blocked_seats.is_empty():
+		match_settings.set_meta(&"defilade_ai_vehicle_block", _block_ai_seat.bind(blocked_seats))
+	_session.set("host_versus", versus)
+	_session.set("human_sides", humans)
+	_session.set("side_forces", counts)
+	_session.set("ai_forces", ai)
+	_session.set("seat_place", seat_places)
+	var peer := _session.get("_peer") as MultiplayerPeer
+	if peer != null:
+		peer.refuse_new_connections = true
+	if _battle != null:
+		if solo:
+			_session.set_meta(SOLO_BATTLE, _battle)
+		_battle.call("set_grace", int(_grace.value * 60.0) if not versus and (solo or not free_for_all) else 0)
+		_battle.call("set_unit_cap", int(_unit_cap.value))
+		_battle.call("set_economy", int(_base_spacing.value), _supply_limit.get_selected_id())
+		_battle.call("set_fire_rules", _setup())
+		if _battle.has_method("set_seat_ai_prefs"):
+			_battle.call("set_seat_ai_prefs", seat_ai_prefs)
+	_show_match_roster()
+	_starting = true
+	_lobby.begin_start()
+	_panel.hide()
+	_refresh()
+	await game.call("net_build_match", match_settings)
+	if _room == Room.HOST and is_instance_valid(_battle):
+		_battle.call("strengthen_starting_bases", game)
+		_battle.call("spawn_scouts", game)
+	_starting = false
+
+
+func _block_ai_seat(team: int, force: int, blocked: Dictionary) -> bool:
+	return blocked.has(Vector2i(team, maxi(force, 0)))
+
+
+func _show_match_roster() -> void:
+	_china_armor = get_tree().root.find_child("Mod*_china_armor_preview", false, false)
+	var china_teams := PackedByteArray()
+	var computers := _lobby.resolved_ai_colours()
+	var picks := {}
+	var rows: Array = []
+	var layout := _match_mode.selected
+	var side_size := LobbyState.side_size(layout)
+	var names := {} if LobbyState.free_for_all(layout) else {0: "暖色队", 1: "冷色队"}
+	for index in _seat_limit():
+		if not _active_seat(index):
+			continue
+		var team := LobbyState.team_for_seat(index, layout)
+		var force := index % side_size
+		var seat: String = _seats.call("seat_name", team, force)
+		var id := _lobby.occupant(index)
+		var colour: int = computers[index] if id == 0 else _lobby.players[id].colour
+		picks[seat] = colour
+		if LobbyState.free_for_all(layout):
+			names[team] = _colour_team_name(colour)
+		if _lobby.team_factions[team] == LobbyState.Army.CHINA and not china_teams.has(team):
+			china_teams.append(team)
+		rows.append({
+			"seat": seat, "side": team, "force": force, "open": id == 0,
+			"name": _lobby.display_name(id) if id != 0 else "", "me": id == _lobby.local_peer(),
+			"host": id == LobbyState.HOST, "col": LobbyState.PALETTE[colour],
+		})
+	_colours.set("picked", picks)
+	_colours.set("lobby_palette", LobbyState.PALETTE.duplicate())
+	for team: int in china_teams:
+		names[team] += " · 中国"
+	if is_instance_valid(_china_armor) and _china_armor.has_method("set_china_teams"):
+		_china_armor.call("set_china_teams", china_teams, _red)
+	if not _city_overlay.is_empty():
+		_colours.set_meta("defilade_team_names", names)
+	_team_roster.set("test_rows", rows)
+	_match_roster = true
+
+
+func _colour_team_name(colour: int) -> String:
+	return COLOUR_LABELS[colour] + "色队"
+
+
+func _guest_match_offered(_desc: Dictionary) -> void:
+	if _room == Room.GUEST:
+		if _lobby.rules.size() == LobbyState.RULE_COUNT and int(_lobby.rules[LobbyState.MAP_RULE]) == LobbyState.Map.CORRIDOR:
+			var expanded := int(_lobby.rules[LobbyState.MAP_SIZE_RULE]) == LobbyState.EXTRA_LARGE
+			var mode_id := int(_lobby.rules[LobbyState.MODE_RULE])
+			var teams := LobbyState.player_limit(mode_id) if LobbyState.free_for_all(mode_id) else 2
+			CentralCity._corridor_half_z = CentralCity.CORRIDOR_HALF_Z_XL if expanded else CentralCity.CORRIDOR_HALF_Z_STD
+			var arena_script := load("res://scripts/world/arena.gd") as Script
+			if arena_script != null:
+				arena_script.set("next_spawns", CentralCity.corridor_spawns(expanded, teams))
+		else:
+			CentralCity.reset_corridor()
+		if is_instance_valid(_battle):
+			_battle.call("set_fire_rules", _lobby.rules)
+		_lobby.starting = true
+		_show_match_roster()
+		_refresh()
+
+
+func _match_ended(_reason: String) -> void:
+	if is_instance_valid(_china_armor) and _china_armor.has_method("set_china_teams"):
+		_china_armor.call("set_china_teams", PackedByteArray(), _red)
+	_china_armor = null
+	if _room == Room.GUEST:
+		_lobby.starting = false
+	if is_instance_valid(_battle):
+		_battle.call("release_unit_cap")
+		_battle.call("release_economy")
+	if is_instance_valid(_session) and _session.has_meta(SOLO_BATTLE):
+		_session.remove_meta(SOLO_BATTLE)
+	if _match_roster:
+		_colours.set("picked", _old_picks)
+		_colours.set("lobby_palette", [])
+		_colours.remove_meta("defilade_team_names")
+		_team_roster.set("test_rows", _old_rows)
+		_match_roster = false
+
+
+func _leave() -> void:
+	if is_instance_valid(_session) and not _starting:
+		_session.call("stop", "已退出房间。")
+
+
+func _closed(reason: String) -> void:
+	_match_ended(reason)
+	_lobby.detach()
+	if _battle != null:
+		_battle.call("detach")
+	if is_instance_valid(_session):
+		if _session.is_connected("closed", _closed):
+			_session.disconnect("closed", _closed)
+		if _session.is_connected("peers_changed", _peers_changed):
+			_session.disconnect("peers_changed", _peers_changed)
+		_session.disconnect("match_offered", _guest_match_offered)
+		_session.disconnect("match_ended", _match_ended)
+	_session = null
+	_room = Room.NONE
+	if not _saved_setup.is_empty():
+		_show_setup(_saved_setup)
+		_lobby.mode = _match_mode.selected
+		_saved_setup.clear()
+		_lobby.slots = _saved_slots
+		_saved_slots = PackedByteArray()
+		_lobby.team_factions = _saved_factions
+		_saved_factions = PackedByteArray()
+		_lobby.ai_colours = _saved_ai_colours
+		_saved_ai_colours = PackedByteArray()
+	_starting = false
+	_join_deadline = 0
+	_status.text = reason if not reason.is_empty() else "房间已关闭。"
+	set_process(false)
+	_refresh()
+	_update_discovery()
+
+
+func _exit_tree() -> void:
+	if not _native_overlay.is_empty():
+		DirAccess.remove_absolute(_native_overlay)
+	if not _east_overlay.is_empty():
+		DirAccess.remove_absolute(_east_overlay)
+	if not _city_overlay.is_empty():
+		DirAccess.remove_absolute(_city_overlay)

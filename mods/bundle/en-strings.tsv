@@ -1,0 +1,443 @@
+备战倒计时 %d:%02d	Preparation %d:%02d
+中央广场	Central Square
+西侧街区	West District
+东侧街区	East District
+北侧街区	North District
+南侧街区	South District
+房主	Host
+玩家	Player
+沙漠城镇	Desert Towns
+村庄	Villages
+乡野	Countryside
+河流	Rivers
+乌军	Ukraine
+俄军	Russia
+红	Red
+橙	Orange
+金黄	Gold
+玫粉	Pink
+暖棕	Tan
+蓝	Blue
+青	Cyan
+湖绿	Teal
+蓝紫	Violet
+灰蓝	Slate
+[局域网] 当前游戏构建尚未验证，联机 MOD 已停用。	[LAN] This game build is unsupported. Lobby disabled.
+[局域网] 联机文件与受支持的版本不同，MOD 已停用。	[LAN] The game files differ from the supported build. Lobby disabled.
+[联机大厅] 扩展席位未能加载。	[LAN Lobby] Extended seats failed to load.
+[联机大厅] 主菜单按 F10 打开。	[LAN Lobby] Press F10 from the main menu.
+联机大厅 v%s	LAN Lobby v%s
+联机大厅 · 整合包 v%s	LAN Lobby · Mod Pack v%s
+隐藏 (F10)	Hide (F10)
+异地联机请先加入同一个 UU 通用联机房间。	For remote play, use a shared virtual LAN such as UU.
+搜不到时填写房主的局域网 IPv4	Host's LAN IPv4 if discovery fails
+手动连接使用的 UDP 端口	UDP port for direct connections
+创建房间	Host Room
+加入房间	Join Room
+默认双人合作对抗双 AI。	Default: two players versus two AI.
+席位	Seats
+对局设置	Match Settings
+2 对 2 · 双队对抗	2v2 · Teams
+四人混战 · 各自为战	4-player free-for-all
+3 对 3 · 双队对抗	3v3 · Teams
+4 对 4 · 双队对抗	4v4 · Teams
+5 对 5 · 双队对抗	5v5 · Teams
+6 人混战 · 各自为战	6-player free-for-all
+8 人混战 · 各自为战	8-player free-for-all
+对局模式	Match Mode
+东线村庄	Eastern Front Village
+中心城区	Central City
+地图	Map
+地图大小	Map Size
+每队起始票数	Starting Tickets per Team
+开局补给	Starting Supply
+每席兵员上限	Manpower Cap per Seat
+每名参战玩家和每个 AI 席位独立计数，包括已出场及正在训练的兵员	Each player or AI seat has a separate cap, including deployed and queued troops.
+前线基地禁建距离	FOB Spacing
+按原版禁止建设第二座基地的距离计算，100% 为原版	Relative to the stock minimum distance between forward bases.
+原版	Stock
+每席每 60 秒通过补给车交货获得的补给上限	Maximum supply earned from truck deliveries per seat over 60 seconds.
+每席每分钟补给上限	Supply Cap per Seat / Min
+AI 补给 (%)	AI Supply (%)
+备战倒计时（分钟）	Preparation Time (min)
+开启	On
+战争迷雾	Fog of War
+准备	Ready
+开始对局	Start Match
+退出房间	Leave Room
+A 队 · 暖色	Team A · Warm Colours
+B 队 · 冷色	Team B · Cool Colours
+电脑席位颜色，由房主设置	AI seat colour, set by the host
+开放	Open
+关闭	Close
+入座	Take Seat
+我的颜色	My Colour
+房间	Room
+等待局域网搜索，可手动输入 IPv4	Waiting for LAN discovery. You can enter an IPv4 address manually.
+正在搜索 UU / 局域网房间…	Searching for LAN / virtual LAN rooms…
+还未找到房间。请让房主先开房，并确认双方在同一个 UU 房间。	No rooms found. Ask the host to create a room and check your LAN connection.
+请输入房主的局域网 IPv4 或 IPv4:端口。	Enter the host's LAN IPv4 address or IPv4:port.
+联机端口应在 %d–%d 之间。	The port must be between %d and %d.
+房间 ID 请填在 UU 客户端。这里填写房主的局域网 IPv4。	Enter UU room IDs in UU. This field takes the host's LAN IPv4 address.
+原版联机组件尚未就绪。	The game's network component is still starting.
+无法开启扩展席位房间。	Could not host a room with extended seats.
+连接失败（UDP %d）。%s	Connection failed (UDP %d). %s
+已开房，UDP %d。	Room open on UDP %d.
+正在建立连接…	Connecting…
+大	Large
+3 个占领点	3 capture points
+特大	Extra Large
+5 个占领点	5 capture points
+小	Small
+中	Medium
+超大	Extra Large
+约 %.2f 公里见方 · 6 个占领点	About %.2f km across · 6 capture points
+%d 队	Team %d
+%s%d 席	Seat %s%d
+每席各自一队，可独立选择乌军或俄军。	Each seat is a separate team with its own faction choice.
+同队共用装备，席位颜色按队伍区分。	Each team shares a faction. Seat colours follow team palettes.
+此队装备	Team Faction
+全队装备，同队一起切换	Faction shared by the whole team
+已入座	Seated
+开局由 AI 补位	AI fills this seat at start
+等待玩家	Waiting for player
+电脑	AI
+已关闭	Closed
+（你）	 (you)
+等待开始	Waiting to Start
+同步中	Syncing
+未准备	Not Ready
+已准备	Ready
+未入座  	Unseated  
+等待正在连接的玩家。	Waiting for players to connect.
+等待所有玩家入座并准备。	Waiting for everyone to take a seat and ready up.
+A 队和 B 队都需要至少一个席位。	Teams A and B each need at least one seat.
+%s 有人上场时，请先填满 %s。	To use %s, fill %s first.
+等待 %s 入座，或将它改为 AI / 关闭。	Fill %s, set it to AI, or close it.
+合作对局组件未能加载。	The co-op match component failed to load.
+等待所有玩家入座。	Waiting for everyone to take a seat.
+等待所有玩家准备。	Waiting for everyone to ready up.
+取消准备	Unready
+所有玩家已准备。	Everyone is ready.
+所有玩家已准备，开局补入 %d 支 AI 队伍。	Everyone is ready. %d AI teams will fill empty seats.
+等待开始，房主正在加载对局…	The host is loading the match…
+已加入房间。准备后等待房主开始。	Room joined. Ready up and wait for the host to start.
+大厅同步超时。请确认房主也在使用 v%s。	Lobby sync timed out. Check that the host is using v%s.
+连接超时。请确认双方在同一个 UU 房间。	Connection timed out. Check that you are on the same LAN or virtual LAN.
+正在同步席位和 Steam 昵称…	Syncing seats and Steam names…
+原版地图扩展未能加载，请重新安装整合包。	Stock map extension failed to load. Reinstall the mod pack.
+中心城区未能加载，请重新安装整合包。	Central City failed to load. Reinstall the mod pack.
+超大地图扩展未加载，请重新安装整合包。	The Extra Large map extension failed to load. Reinstall the mod pack.
+无法生成超大东线村庄。	Could not generate Extra Large Eastern Front Village.
+暖色队	Warm Team
+冷色队	Cool Team
+色队	 Team
+已退出房间。	You left the room.
+房间已关闭。	Room closed.
+[联机大厅] 原版脚本与扩展不匹配：	[LAN Lobby] Stock script does not match the patch: 
+超大版本	Extra Large
+AI 保护期（分钟）	AI Preparation Time (min)
+开局后这段时间内 AI 不出兵、不进攻。0 = 关闭	During preparation, AI does not train units or attack. 0 disables this setting.
+玩家起始票数	Player Starting Tickets
+征服模式。0 = 不修改（用游戏菜单的设置）	Conquest. 0 uses the game menu's setting.
+AI 起始票数	AI Starting Tickets
+AI 补给倍率（%）	AI Supply Multiplier (%)
+AI 每车补给的百分比，10～400。0 = 用游戏菜单的设置	Supply per AI truck delivery, 10–400%. 0 uses the game menu's setting.
+AI 每波进攻兵力倍率	AI Attack Wave Size
+AI 攒够「原值 × 倍率」的兵力才发起一波进攻。越大每波越大、间隔越长	Higher multipliers make the AI wait for more troops before launching each attack.
+反攻奖励：补给	Counterattack Bonus Supply
+保护期结束时一次性给 AI 的补给点数	One-time supply bonus for the AI when preparation ends.
+反攻奖励：人力	Counterattack Bonus Manpower
+保护期结束时一次性给 AI 的人力（不超过人力上限）	One-time AI manpower bonus when preparation ends, up to the manpower cap.
+玩家开局补给	Player Starting Supply
+开局时玩家的补给点数。0 = 不修改（游戏默认 840）	Player supply at the start. 0 uses the stock value of 840.
+一键加补给数量	Supply per Button Press
+点「给玩家加补给」按钮时每次加多少	Supply awarded each time you click Add Player Supply.
+玩家开局人力	Player Starting Manpower
+下一局开局时生效，受本局人力上限限制。0 = 使用游戏默认值	Applies next match, up to the manpower cap. 0 uses the stock value.
+一键加人力数量	Manpower per Button Press
+对局中点「给玩家加人力」，最多加到本局人力上限	Manpower awarded per click, up to the cap.
+每队单位上限	Unit Cap per Team
+修改原版兵员上限，包含在场士兵和已排队的兵员。保存后生效。0 = 沿用原版	Counts deployed and queued soldiers. Applies on save. 0 keeps the stock cap.
+玩家补给保底	Minimum Player Supply
+花费后自动补足到此值。0 = 关闭。保存后生效	Refill supply to this amount after spending. 0 disables it. Applies on save.
+步兵备用弹匣保底	Minimum Spare Infantry Magazines
+自动补齐己方步兵的备用弹匣。0 = 关闭。保存后生效	Automatically replenishes friendly infantry magazines. 0 disables it. Applies on save.
+保护期内双方票数不减少	Freeze Tickets During Preparation
+避免玩家趁 AI 不动时占旗扣掉 AI 的票	Prevents ticket bleed while the AI is held.
+屏幕上显示保护期倒计时	Show Preparation Countdown
+自动补满玩家人力	Auto-refill Player Manpower
+用原版人力上限补充。保存后生效	Refills manpower to the stock cap. Applies on save.
+[单人修改器] v%s 已加载：保护期 %.1f 分钟，票数 玩家 %d / AI %d，按 F8 打开设置	[Solo Trainer] v%s loaded: %.1f min preparation, %d player / %d AI tickets. Press F8 for settings.
+F8 打开单人修改器	F8 opens the Solo Trainer
+约 %.2f 公里见方 · %d 个占领点	About %.2f km across · %d capture points
+设置已保存	Settings saved
+保存失败（错误 %d）	Save failed (error %d)
+保护期结束，AI 开始行动！	Preparation over. AI is active!
+[备战时间] 保护期结束（%.0f 秒），AI 恢复行动	[Preparation] Ended after %.0f seconds. AI resumed.
+[备战时间] 起始票数：%s	[Preparation] Starting tickets: %s
+[备战时间] 玩家开局补给：%d	[Preparation] Player starting supply: %d
+请在遭遇战对局中使用	Available during a skirmish
+玩家补给 +%d	Player supply +%d
+[备战时间] 第 %d 方开局人力：%.0f	[Preparation] Side %d starting manpower: %.0f
+请在单人遭遇战进行中使用	Available during a solo skirmish
+当前对局未启用人力	Manpower is disabled in this match
+玩家人力 +%d	Player manpower +%d
+玩家人力已达上限	Player manpower is at its cap
+请在单人征服对局中使用	Available during a solo Conquest match
+已应用本局票数	Tickets applied to this match
+%s · %d 个单位	%s · %d units
+没有需要此项操作的己方单位	No friendly units need this action
+本局没有可揭开的迷雾	There is no fog to reveal in this match
+已揭开本局迷雾	Fog of war revealed
+已向原小队补入 %d 名步兵	Returned %d infantry to their squads
+己方存活步兵小队没有缺员	All surviving infantry squads are full
+[备战时间] 保护期开始：AI 暂停 %.1f 分钟	[Preparation] AI held for %.1f minutes
+[备战时间] 反攻奖励：第 %d 方 AI +%d 补给，+%d 人力	[Preparation] AI side %d bonus: +%d supply, +%d manpower
+Defilade 单人修改器  v%s	Defilade Solo Trainer  v%s
+备战	Preparation
+国家	Faction
+保存后，从游戏主菜单的原版遭遇战入口开始新对局时生效	After saving, start a new skirmish from the game's main menu.
+将上面的票数应用到本局	Apply Tickets to This Match
+资源	Resources
+给玩家加补给	Add Player Supply
+给玩家加人力	Add Player Manpower
+战场	Battlefield
+对局速度	Game Speed
+恢复己方步兵生命值（含倒地）	Heal Friendly Infantry (Including Downed)
+已恢复生命值	Health restored
+一键补满己方残编步兵	Refill Surviving Infantry Squads
+己方锁血无敌	Friendly Invulnerability
+防护己方步兵、载具、基地和生产设施。当前单人对局生效	Protects friendly infantry, vehicles, bases and production facilities in this solo match.
+维修己方存活载具	Repair Surviving Friendly Vehicles
+已维修载具	Vehicles repaired
+清除己方步兵压制和卡壳	Clear Friendly Suppression and Jams
+已恢复步兵状态	Infantry status restored
+揭开本局迷雾	Reveal Fog of War
+出兵	Reinforcements
+瞬间出兵	Instant Reinforcements
+己方已下单的部队免等待，仍按原规则扣费并从生产设施出场	Queued units skip training time, keep their stock costs, and deploy from production facilities.
+召唤兵种	Spawn Infantry
+召唤载具	Spawn Vehicle
+在己方出生区附近免费召唤，支持双方装备。	Spawn units from either faction near your starting area at no cost.
+开局数值在下一局生效。按 F8 关闭。	Starting values apply next match. Press F8 to close.
+本 mod 免费分享，禁止倒卖。如果你是付费获得的，请举报卖家。	This mod is free to share. Resale is prohibited.
+作者：香草的萌物主  欢迎关注	By VannilaCat
+在浏览器中打开 B 站主页	Open the author's Bilibili profile
+恢复默认	Restore Defaults
+保存	Save
+已召唤 	Spawned 
+AI 保护期：还有 %d:%02d	AI preparation: %d:%02d left
+步枪兵	Rifleman
+机枪手	Machine Gunner
+精确射手	Designated Marksman
+医疗兵	Medic
+支援兵	Support Soldier
+火箭筒兵	Rocket Launcher Operator
+无人机操作员	Drone Operator
+迫击炮组	Mortar Gunner
+迫击炮弹药手	Mortar Ammo Carrier
+医疗后送兵	Medevac Trooper
+工兵	Engineer
+载具乘员	Vehicle Crew
+搬运兵	Carrier
+便携防空导弹兵	MANPADS Operator
+反坦克导弹组	ATGM Operator
+反坦克导弹副射手	ATGM Assistant
+狙击手	Sniper
+观察员	Spotter
+当前阵营的默认坦克	Faction Default Tank
+M113 多用途装甲车	M113 APC
+补给卡车	Supply Truck
+冰雹系火箭炮	Grad MLRS
+武装皮卡	Technical
+榴弹炮	Howitzer
+Mi-24 雌鹿	Mi-24 Hind
+豹式坦克	Leopard Tank
+BMP-3 步兵战车	BMP-3 IFV
+布雷德利步兵战车	Bradley IFV
+弹药卡车	Ammo Truck
+雷达车	Radar Vehicle
+T-90 坦克	T-90 Tank
+防空载具	Air Defence Vehicle
+架桥车	Bridge Layer
+AH-64 阿帕奇	AH-64 Apache
+UH-60 黑鹰	UH-60 Black Hawk
+MT-LB 多用途装甲车	MT-LB APC
+TOS-1A 重型火箭炮	TOS-1A Heavy MLRS
+斯特赖克装甲车	Stryker APC
+BTR-80 装甲车	BTR-80 APC
+Kozak-5 装甲车	Kozak-5 Armoured Vehicle
+MaxxPro 防地雷反伏击车	MaxxPro MRAP
+吉普车	Jeep
+挖掘机	Excavator
+地面无人车	Ground Drone
+飞毛腿导弹车	Scud Missile Launcher
+T-72 坦克	T-72 Tank
+BM-13 喀秋莎	BM-13 Katyusha
+（Demo 缺模型）	 (model absent in demo)
+地图仍在加载	The map is still loading
+当前没有可控制的队伍	No team under your control
+当前 Demo 缺少武装皮卡模型	The technical model is absent in this demo build
+本局关闭了无人机，无法召唤无人机操作员	Drones are disabled in this match
+出生区附近没有空位	No free space near the starting area
+单位未能生成	Could not spawn the unit
+[直射射程] 选中己方单位可查看范围，F6 切换。	[Range Rings] Select a friendly unit to see its range. Toggle with F6.
+主炮对人员	Main Gun vs Infantry
+主炮对载具	Main Gun vs Vehicles
+同轴机枪	Coaxial MG
+25 毫米机炮	25 mm Autocannon
+30 毫米机炮	30 mm Autocannon
+TOW 导弹	TOW Missile
+炮射反坦克导弹	Gun-launched ATGM
+100 毫米炮	100 mm Gun
+并列机枪	Coaxial MG
+对空机炮	Anti-Aircraft Cannon
+对地机炮	Ground Attack Cannon
+防空导弹	Surface-to-Air Missile
+机炮	Autocannon
+机枪	Machine Gun
+对空射程	Anti-Air Range
+火箭炮	Rocket Artillery
+地对地导弹	Surface-to-Surface Missile
+[优化流畅-高] 无法保存画质设置。	[Optimized High] Could not save graphics settings.
+保留地形和日照阴影，降低火箭尾迹和爆炸特效负载	Keeps terrain and sun shadows while reducing rocket and explosion effects.
+优化流畅-高	Optimized High
+[武器平衡] 原版资源或加载顺序不匹配：	[Weapon Balance] Stock files or load order do not match: 
+[武器平衡] 已载入车载与工事武器参数（%d 个原版脚本）。	[Weapon Balance] Loaded vehicle and emplacement balance (%d stock scripts).
+[载具倒车] 当前游戏构建尚未验证，已停用。	[Vehicle Reverse] This game build is unsupported. Mod disabled.
+倒车 · 左键选地面，Esc 取消	Reverse · Click the ground. Esc cancels.
+[载具倒车] R 后左键指定倒车目标，F7 沿原路撤回。	[Vehicle Reverse] Press R and click a destination, or F7 to retrace your path.
+ · 中国	 · China
+中国	China
+中国载具外观，使用原版武器与俄军基础装备。	Chinese vehicle models with the Russian roster. The PGZ-09AG uses twin autocannons.
+中国阵营需要安装中国装甲载具 MOD。	The China faction requires the Chinese vehicle module.
+ · 模型缺失	 · Missing model
+[中国装甲预览] F9 打开 %d 辆载具预览	[Chinese Vehicle Gallery] F9 previews %d vehicles
+[中国装甲预览] ZTZ-20 已拍摄 0°、90°、180° 检查图	[Chinese Vehicle Gallery] ZTZ-20 checks captured at 0°, 90°, and 180°
+[中国装甲预览] 单人对局动作 	[Chinese Vehicle Gallery] Solo match animations 
+[中国装甲预览] 单人对局生成 	[Chinese Vehicle Gallery] Solo match spawn 
+[中国装甲预览] 原版资源缺失，当前构建无法检查 	[Chinese Vehicle Gallery] Stock resource missing in this build 
+[中国装甲预览] 换模测试 	[Chinese Vehicle Gallery] Model replacement test 
+[中国装甲预览] 无法导入 	[Chinese Vehicle Gallery] Could not import 
+[中国装甲预览] 部件已载入 	[Chinese Vehicle Gallery] Parts loaded 
+中国装甲载具预览	Chinese Vehicle Gallery
+使用 Defilade 的迷彩着色器和阵营配色。飞毛腿保留模型原涂装。	Uses the Defilade camouflage shader and faction colours. The Scud retains its original paint.
+关闭 · F9	Close · F9
+单人对局换模测试	Solo match model preview
+原版程序迷彩	Stock procedural camouflage
+演示部件动作	Animate vehicle parts
+猛士 2017	Mengshi 2017
+直-10AG	Z-10AG
+飞毛腿 · Scud V5.3	Scud V5.3
+99A式主战坦克	ZTZ-99A
+08式步战车	ZBL-08
+09式自行高炮	PGZ-09
+05式自行榴弹炮	PLZ-05
+东风-11战术导弹	DF-11
+直-10武装直升机	Z-10
+百式坦克	Type 100
+沿用俄军装备列表，载具换成中国型号；需要安装中国装甲 MOD	Keeps the Russian equipment list; vehicles become Chinese models (needs the China faction MOD).
+[中国装甲预览] 没有汉化词库，采购菜单保持原版条目名	[Chinese Vehicle Gallery] No Chinese text table, production entries keep the stock names
+[中国装甲预览] 读不到汉化词库，单位名保持原版	[Chinese Vehicle Gallery] Cannot read the Chinese text table, unit names keep the stock names
+[中国装甲预览] 单位名已切换为%s，tr(T-90)=%s	[Chinese Vehicle Gallery] Unit names switched to %s, tr(T-90)=%s
+中国型号	Chinese designations
+原版名称	stock names
+立方体防空导弹	Cube SAM
+哥萨克-5	Kozak-5
+M119 榴弹炮	M119 howitzer
+飞毛腿导弹	Scud missile
+雌鹿武装直升机	Hind gunship
+[中国装甲预览] 卡面图标已替换：%s -> %s	[Chinese Vehicle Gallery] Card icon replaced: %s -> %s
+[中国装甲预览] 没找到带条目名的单位卡，卡面图标保持原版	[Chinese Vehicle Gallery] No unit cards found, card icons keep the stock art
+外置反坦克导弹	External ATGM
+你的队伍已淘汰。观战期间房间会继续运行，结算后可返回。	Your team is out. The room stays open while you spectate. You can return after the match ends.
+限制每席曲射火力	Limit indirect fire per seat
+火炮上限	Howitzer limit
+火箭炮上限	Rocket artillery limit
+战术导弹车上限	Tactical missile vehicle limit
+真人开局获得侦察车	Starting scout jeep for human players
+保守	Cautious
+标准	Standard
+积极	Aggressive
+AI 队友积极性	Allied AI aggression
+烟幕射击	Fire smoke
+左键指定烟幕 · Esc 取消	Click for smoke · Esc cancels
+烟幕目标不可用	Smoke mission unavailable
+电脑对手设置	Computer Opponents
+全单位	All Units
+不出载具	No Vehicle Production
+限制所有电脑席位的新载具与直升机。保留常规补给卡车。	Blocks new vehicles and helicopters for all computer seats. Regular supply trucks remain available.
+AI 补给	AI Supply
+AI 限制	AI Restrictions
+战场沙盒	Battlefield Sandbox
+继续模拟	Resume
+暂停模拟	Pause Simulation
+单位面板	Unit Palette
+开始交战	Start Battle
+蓝方 %d 人 / %d 辆 · 红方 %d 人 / %d 辆	Blue %d troops / %d vehicles · Red %d troops / %d vehicles
+地形	Terrain
+草地试验场	Grassland Proving Ground
+冬季农田	Winter Farmland
+城区巷战	Urban Streets
+起始编成	Starting Forces
+空场自由摆放	Empty Field
+步兵对抗	Infantry Skirmish
+步坦协同	Combined Arms
+蓝方阵营	Blue Faction
+红方阵营	Red Faction
+地图种子	Map Seed
+随机	Random
+观战模式 · 双方由 AI 指挥	Spectate · AI commands both sides
+进入后可给双方摆放单位、工事和路线。蓝方默认可手动指挥，红方由 AI 指挥。	Place units, defences, and routes for both sides. By default you command Blue and the AI commands Red.
+返回	Back
+进入沙盒	Enter Sandbox
+沙盒工具	Sandbox Tools
+工事面板	Defences
+修复双方存活单位	Heal and Repair Both Sides
+重开本轮	Restart Trial
+清场	Clear Battlefield
+返回主菜单	Main Menu
+测距	Measure Distance
+左键选起点，右键取消	Left-click a starting point. Right-click to cancel.
+左键选终点，右键取消	Left-click an endpoint. Right-click to cancel.
+水平距离 %.1f 米	Horizontal distance %.1f m
+[可靠登车] 已加载：修复步兵登车与登直升机。	[Reliable Boarding] Loaded: fixed infantry vehicle and helicopter boarding.
+[可靠攻击] 已加载：修复步兵与载具右键敌军误判为移动。	[Reliable Attack] Loaded: fixed infantry and vehicle right-click attack misfiring as move.
+保留地形和日照阴影，关闭车辙与中小弹坑，1 分钟自动清理尸体	Full terrain and sun shadows, no vehicle ruts or small/medium craters, 1-min corpse cleanup
+[防空反导] 已加载：防空导弹车与自行高炮可拦截敌方飞毛腿/东风-11 战术导弹。	[AA Missile Defence] Loaded: SAMs and SPAAGs can intercept enemy Scud/DF-11 tactical missiles.
+防空系统成功拦截敌方战术导弹！	Air defence intercepted an enemy tactical missile!
+
+[基地禁建区] 已加载：基地与前哨外围保留出兵与补给通道。	[Base No-Build Zone] Loaded: keeps spawn and supply clearance around bases and outposts.
+距离基地/前哨过近，请留出出兵通道	Too close to a base or outpost — leave room for unit spawns
+无限火力（弹药不消耗）	Infinite Firepower (Unlimited Ammo)
+己方步兵、坦克、步战车、防空、火炮、导弹车与直升机弹药实时保持满额不消耗，且不卡壳	Keeps ammo full for all friendly infantry, tanks, IFVs, AA, artillery, missile vehicles, and helicopters with no jams
+已开启无限火力（弹药不消耗）	Infinite Firepower enabled (unlimited ammo)
+已复制本机联机地址：%s	Copied local LAN address: %s
+大厅 v%s	Lobby v%s
+支持局域网及各类虚拟局域网（UU、蓝盾、Radmin、ZeroTier、Tailscale 等）	Supports LAN & virtual LAN tools (UU, Radmin VPN, ZeroTier, Tailscale, Hamachi, etc.)
+本机 	Local 
+复制本机 IP	Copy IP
+战场与模式	Battlefield & Mode
+资源与兵员规则	Economy & Unit Limits
+曲射火力与特殊规则	Indirect Fire & Special Rules
+正在搜索局域网 / 虚拟局域网房间…	Searching for LAN / virtual LAN rooms…
+还未找到房间。请让房主先开房，或直接输入房主的局域网 IPv4。	No rooms found yet. Ask the host to create a room, or enter the host's LAN IPv4.
+请填写房主的局域网 IPv4 地址（如 26.x.x.x 或 192.168.x.x）。	Enter the host's LAN IPv4 address (e.g. 26.x.x.x or 192.168.x.x).
+钢铁长廊 21:9	Iron Corridor 21:9
+    21:9 超长纵深走廊战场 · 东西两翼推进拉锯	    21:9 ultra-wide corridor battlefield · east-west deep push
+标准 840×360	Standard 840×360
+21:9 狭长走廊 · 3 个线性占领点	21:9 narrow corridor · 3 linear capture points
+超大 1188×508	XL 1188×508
+21:9 超长纵深走廊 · 5 个线性占领点	21:9 ultra-long corridor · 5 linear capture points
+21:9 长廊地图未能加载，请重新安装整合包。	Iron Corridor 21:9 failed to load. Reinstall the mod pack.
+西端桥头堡	West Bridgehead
+西侧货运场	West Freight Yard
+中央枢纽	Central Hub
+东侧工业区	East Industrial
+东端桥头堡	East Bridgehead
+超出 21:9 走廊战区边界	Outside 21:9 corridor combat zone
+进入战场沙盒	Enter Battlefield Sandbox
+该 AI 席位的进攻与扩建积极性	Aggression & expansion priority for this AI seat
+该 AI 席位的补给倍率（%）	Supply multiplier (%) for this AI seat
+限制该 AI 席位的新载具与直升机（保留补给车）	Blocks new vehicles and helicopters for this AI seat (keeps supply trucks)

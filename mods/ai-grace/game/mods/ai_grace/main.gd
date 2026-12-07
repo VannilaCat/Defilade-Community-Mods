@@ -1,8 +1,8 @@
 extends Node
-## Defilade mod「备战时间」：AI 保护期与对局设置
+## Defilade 单人遭遇战修改器与 AI 保护期
 ## 作者：香草的萌物主  https://space.bilibili.com/184383277
 ## 由 avrt.dll 从 游戏目录/mods/ai_grace/main.gd 加载（autoload）。设置保存在同目录的 mod.cfg。
-## 只在单人遭遇战（RTS，非教程）里生效。全部在运行时调整，不修改游戏文件，游戏小更新后一般无需改动。
+## 用于单人遭遇战和开局只有房主一名真人的 F10 对局。
 ##
 ## · 保护期：开局后指定时间内暂停 AI 指挥官（不出兵、不进攻、不扩张），到时自动恢复。
 ## · 票数：征服模式下玩家和 AI 的起始胜利点分别可设（最多 1000）。
@@ -10,12 +10,19 @@ extends Node
 ## · AI 进攻兵力倍率：AI 攒够多少兵才发起一波进攻（游戏原值 × 倍率）。
 ## · 反攻奖励：保护期结束时一次性给 AI 的补给点数和人力。
 
-const VERSION := "1.2"
+const VERSION := "2.8"
+const SOLO_BATTLE := &"vannilacat_solo_skirmish"
 const SECTION := "mod"
 const HOTKEY := KEY_F8
+const SkirmishTools := preload("skirmish_tools.gd")
+const UnitProtection := preload("unit_protection.gd")
+const Reinforcements := preload("reinforcements.gd")
+const SPEEDS := [0.5, 1.0, 1.5, 2.0]
+const COUNTRIES := ["ukraine", "russia", "china"]
+const EXTRA_LARGE_NAME := "超大版本"
 
 # 名称, 默认值, 最小, 最大, 步长, 说明
-const FIELDS := [
+const PREPARATION_FIELDS := [
 	["grace_minutes", 5.0, 0.0, 30.0, 0.5, "AI 保护期（分钟）", "开局后这段时间内 AI 不出兵、不进攻。0 = 关闭"],
 	["player_tickets", 350, 0, 1000, 10, "玩家起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
 	["ai_tickets", 350, 0, 1000, 10, "AI 起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
@@ -23,13 +30,27 @@ const FIELDS := [
 	["ai_wave_scale", 1.0, 0.5, 4.0, 0.1, "AI 每波进攻兵力倍率", "AI 攒够「原值 × 倍率」的兵力才发起一波进攻。越大每波越大、间隔越长"],
 	["bonus_supply", 0, 0, 5000, 100, "反攻奖励：补给", "保护期结束时一次性给 AI 的补给点数"],
 	["bonus_men", 0, 0, 100, 5, "反攻奖励：人力", "保护期结束时一次性给 AI 的人力（不超过人力上限）"],
+]
+const RESOURCE_FIELDS := [
 	["player_start_supply", 0, 0, 99999, 100, "玩家开局补给", "开局时玩家的补给点数。0 = 不修改（游戏默认 840）"],
 	["player_add_supply", 1000, 100, 99999, 100, "一键加补给数量", "点「给玩家加补给」按钮时每次加多少"],
+	["player_start_men", 0, 0, 1000, 1, "玩家开局人力", "下一局开局时生效，受本局人力上限限制。0 = 使用游戏默认值"],
+	["player_add_men", 10, 1, 1000, 1, "一键加人力数量", "对局中点「给玩家加人力」，最多加到本局人力上限"],
+	["unit_cap", 0, 0, 999, 1, "每队单位上限", "修改原版兵员上限，包含在场士兵和已排队的兵员。保存后生效。0 = 沿用原版"],
+	["supply_floor", 0, 0, 99999, 100, "玩家补给保底", "花费后自动补足到此值。0 = 关闭。保存后生效"],
 ]
-const FLAGS := [
+const BATTLE_FIELDS := [
+	["infantry_mag_floor", 0, 0, 30, 1, "步兵备用弹匣保底", "自动补齐己方步兵的备用弹匣。0 = 关闭。保存后生效"],
+]
+const PREPARATION_FLAGS := [
 	["hold_tickets", true, "保护期内双方票数不减少", "避免玩家趁 AI 不动时占旗扣掉 AI 的票"],
 	["show_countdown", true, "屏幕上显示保护期倒计时", ""],
 ]
+const RESOURCE_FLAGS := [
+	["refill_manpower", false, "自动补满玩家人力", "用原版人力上限补充。保存后生效"],
+]
+const FIELDS := PREPARATION_FIELDS + RESOURCE_FIELDS + BATTLE_FIELDS
+const FLAGS := PREPARATION_FLAGS + RESOURCE_FLAGS
 
 var conf := {}
 var _cfg_path := ""
@@ -40,17 +61,34 @@ var _cmd_id := 0
 var _cq_id := 0
 var _tickets_done := false
 var _supply_done := false
+var _men_done := false
 var _grace_over := false
 var _held := false
 var _own_clock := 0.0
 var _wave_orig := {}   # personality 实例 id -> 原始 wave_men
 var _squad_goal := {}  # AI 小队实例 id -> 保护期前的目标（结束后还给它）
 var _squad_t := 0.0
+var _resource_t := 0.0
+var _roster_t := 0.0
+var _protected_tickets: Array = []
 
 var _rts_mode := 4
 var _net_script: Script
 var _ai_supply_script: Script
-var _menu_supply_pct := -1
+var _men_cap_script: Script
+var _original_unit_cap := -1
+var _applied_unit_cap := 0
+var _applied_supply_pct := -1
+var _army_codes: Array[int] = []
+var _skirmish_menu_id := 0
+var _conquest_rule := -1
+var _east_towns: Script
+var _map_menu_style: Script
+var _village_map := -1
+var _generator_map := -1
+var _extra_large_step := -1
+var _extra_large_selected := false
+var _east_overlay := ""
 
 # 界面
 var _layer: CanvasLayer
@@ -60,28 +98,186 @@ var _toast_t := 0.0
 var _panel: PanelContainer
 var _inputs := {}
 var _theme: Theme
+var _tools := SkirmishTools.new()
+var _protection := UnitProtection.new()
+var _lock_health: CheckButton
+var _infinite_ammo: CheckButton
+var _speed: OptionButton
+var _country_pick: OptionButton
+var _china_armor: Node
+var _china_armor_team := -1
+var _reinforcements := Reinforcements.new()
+var _instant_production: CheckButton
+var _summon_infantry: OptionButton
+var _summon_vehicle: OptionButton
+
+
+func _init() -> void:
+	var folder := (get_script() as Script).resource_path.get_base_dir().get_base_dir().path_join("defilade_lan")
+	var patch := folder.path_join("native_overlay.gd")
+	if FileAccess.file_exists(patch):
+		var overlay := load(patch) as Script
+		if overlay != null:
+			_east_overlay = String(overlay.call(&"mount", folder, true))
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cfg_path = (get_script() as Script).resource_path.get_base_dir().path_join("mod.cfg")
 	_load_conf()
-	var mc = load("res://scripts/core/match_config.gd")
-	if mc is Script:
-		var modes = (mc as Script).get_script_constant_map().get("Mode", {})
+	var match_config := load("res://scripts/core/match_config.gd") as Script
+	if match_config != null:
+		var constants := match_config.get_script_constant_map()
+		var modes: Dictionary = constants.get("Mode", {})
 		if modes is Dictionary and modes.has("RTS"):
 			_rts_mode = int(modes["RTS"])
+		_conquest_rule = int(constants.get("RtsRules", {}).get("CONQUEST", -1))
 	_net_script = load("res://scripts/core/net.gd") as Script
 	_ai_supply_script = load("res://scripts/logistics/ai_supply.gd") as Script
-	_build_ui()
-	_apply_supply_pct()
-	print("[备战时间] v%s 已加载：保护期 %.1f 分钟，票数 玩家 %d / AI %d，按 F8 打开设置" % [
+	_men_cap_script = load("res://scripts/logistics/men_cap.gd") as Script
+	if _men_cap_script != null and (not _men_cap_script.has_method(&"limit") or not _men_cap_script.has_method(&"set_limit")):
+		_men_cap_script = null
+	_load_skirmish_factions()
+	var reinforcement_ready := not _army_codes.is_empty() and _reinforcements.load_for_build()
+	_build_ui(reinforcement_ready)
+	print("[单人修改器] v%s 已加载：保护期 %.1f 分钟，票数 玩家 %d / AI %d，按 F8 打开设置" % [
 		VERSION, float(conf.grace_minutes), int(conf.player_tickets), int(conf.ai_tickets)])
-	_show_toast("备战时间 mod 已加载（免费分享）· 按 F8 打开设置", 8.0)
+	_show_toast("F8 打开单人修改器", 5.0)
+
+
+func _load_skirmish_factions() -> void:
+	var stamp := load("res://scripts/core/build_stamp.gd") as Script
+	if stamp == null:
+		return
+	var build := stamp.get_script_constant_map()
+	if build.get("VERSION") != "0.1.212" or build.get("STAMP") != "04 Dec 06:23":
+		return
+	var factions := load("res://scripts/core/faction.gd") as Script
+	if factions == null:
+		return
+	var kinds: Dictionary = factions.get_script_constant_map().get("Kind", {})
+	if not kinds.has("BLUE") or not kinds.has("RED"):
+		return
+	_army_codes = [int(kinds["BLUE"]), int(kinds["RED"])]
+
+
+func _bind_skirmish_menu(game: Node) -> void:
+	if _army_codes.size() != 2 or game == null or not game.has_method(&"_on_tester_play"):
+		return
+	var menu := game.get("tester_menu") as CanvasLayer
+	if not is_instance_valid(menu) or menu.get_instance_id() == _skirmish_menu_id or not menu.has_signal(&"play_pressed"):
+		return
+	var stock := Callable(game, &"_on_tester_play")
+	if not menu.is_connected(&"play_pressed", stock):
+		return
+	if menu.connect(&"play_pressed", _on_skirmish_play.bind(game, menu)) == OK:
+		_skirmish_menu_id = menu.get_instance_id()
+		_bind_extra_large_size(menu)
+
+
+func _bind_extra_large_size(menu: CanvasLayer) -> void:
+	var size := menu.get("_size_btn") as Button
+	var stock := Callable(menu, &"_cycle_size")
+	if not is_instance_valid(size) or not size.pressed.is_connected(stock):
+		return
+	var maps: Dictionary = (menu.get_script() as Script).get_script_constant_map().get("Map", {})
+	_village_map = int(maps.get("REALEAST", -1))
+	_generator_map = int(maps.get("NEWMAP", -1))
+	_east_towns = load("res://scripts/world/east_towns.gd") as Script
+	_map_menu_style = load("res://scripts/ui/menu_style.gd") as Script
+	if _village_map < 0 or _generator_map < 0 or _east_towns == null or _map_menu_style == null:
+		return
+	_extra_large_step = int(_east_towns.get_script_constant_map().get("STEP_XL", -1))
+	if _extra_large_step < 0 or not _east_towns.has_method(&"code_for") or not _map_menu_style.has_method(&"set_value"):
+		return
+	if size.pressed.connect(_cycle_skirmish_size.bind(menu, size)) == OK:
+		size.pressed.disconnect(stock)
+		# The stock menu refreshes its value and note just after making the page visible.
+		size.visibility_changed.connect(_refresh_extra_large_size.bind(menu.get_instance_id(), size.get_instance_id()), CONNECT_DEFERRED)
+
+
+func _refresh_extra_large_size(menu_id: int, size_id: int) -> void:
+	var menu := instance_from_id(menu_id) as CanvasLayer
+	var size := instance_from_id(size_id) as Button
+	if menu != null and size != null:
+		_show_extra_large_size(menu, size)
+
+
+func _cycle_skirmish_size(menu: CanvasLayer, size: Button) -> void:
+	var map := int(menu.get("map_idx"))
+	var stock_last := int(menu.call(&"size_steps", map)) - 1
+	if map == _village_map and not _extra_large_selected and int(menu.get("map_size")) == stock_last:
+		_extra_large_selected = true
+		_show_extra_large_size(menu, size)
+	else:
+		_extra_large_selected = false
+		menu.call(&"_cycle_size")
+
+
+func _show_extra_large_size(menu: CanvasLayer, size: Button) -> void:
+	if not _extra_large_selected or not size.is_visible_in_tree() or int(menu.get("map_idx")) != _village_map:
+		return
+	_map_menu_style.call(&"set_value", size, EXTRA_LARGE_NAME)
+	var note := menu.get("_size_note") as Label
+	if is_instance_valid(note):
+		var counts: Array = _east_towns.get_script_constant_map().TOWNS
+		note.text = "约 %.2f 公里见方 · %d 个占领点" % [float(_east_towns.call(&"across_km", 1)), int(counts.back())]
+
+
+func _on_skirmish_play(map: int, game: Node, menu: CanvasLayer) -> void:
+	if _net_script == null or _net_script.get("role") != 0 or menu.get("spectate"):
+		return
+	# The stock handler prepares cfg, then yields for two loading-screen frames
+	# before configuring the new match. Apply the selected options in between.
+	_panel.hide()
+	_apply_skirmish_preferences.call_deferred(game, _extra_large_selected and map == _village_map)
+
+
+func _apply_skirmish_preferences(game: Node, extra_large: bool) -> void:
+	if not is_instance_valid(game) or game != get_tree().current_scene \
+			or game.get("tester_menu") != null or _net_script.get("role") != 0:
+		return
+	var options: Object = game.get("cfg")
+	if _army_codes.size() == 2 and options != null and options.has_method(&"set_factions"):
+		var mine := _side_code(conf.country)
+		var other := _army_codes[1] if mine == _army_codes[0] else _army_codes[0]
+		options.call(&"set_factions", mine, other)
+	if extra_large:
+		var code := String(_east_towns.call(&"code_for", _extra_large_step, randi_range(1, 999999)))
+		if not code.is_empty():
+			game.set("tester_map", _generator_map)
+			game.set("tester_gen", code)
 
 
 # ------------------------------------------------------------------ 设置
+func _side_code(country: String) -> int:
+	# 中国沿用俄军的阵营条目（俄军装备列表），模型和名字由中国装甲 MOD 负责。
+	if country == "ukraine" or _army_codes.size() != 2:
+		return _army_codes[0] if _army_codes.size() == 2 else 0
+	return _army_codes[1]
+
+
+## 单人遭遇战选了「中国」时，把玩家这一队交给中国装甲 MOD；换国家或离开对局时还原。
+func _sync_china_armor(game: Node) -> void:
+	if _china_armor == null:
+		_china_armor = get_tree().root.find_child("Mod*_china_armor_preview", false, false)
+		if _china_armor == null or not _china_armor.has_method(&"set_china_teams"):
+			return
+	var wanted := -1
+	if game != null and _net_script != null and int(_net_script.get("role")) == 0 \
+			and conf.country == "china" and game.get("supply") != null \
+			and game.get("cfg") != null and not bool(game.get("match_over")):
+		wanted = int(game.get("player_team"))
+	if wanted == _china_armor_team or (wanted < 0 and _china_armor_team < 0):
+		return
+	_china_armor_team = wanted
+	var teams := PackedByteArray([wanted]) if wanted >= 0 else PackedByteArray()
+	var slot := _army_codes[1] if wanted >= 0 and _army_codes.size() == 2 else -1
+	_china_armor.call(&"set_china_teams", teams, slot)
+
+
 func _load_conf() -> void:
+	conf.country = COUNTRIES[0]
 	for f in FIELDS:
 		conf[f[0]] = f[1]
 	for f in FLAGS:
@@ -89,6 +285,9 @@ func _load_conf() -> void:
 	var c := ConfigFile.new()
 	if c.load(_cfg_path) != OK:
 		return
+	var country: String = str(c.get_value(SECTION, "country", COUNTRIES[0]))
+	if country in COUNTRIES:
+		conf.country = country
 	for f in FIELDS:
 		var v = c.get_value(SECTION, f[0], f[1])
 		conf[f[0]] = clampf(float(v), float(f[2]), float(f[3])) if f[1] is float \
@@ -101,6 +300,7 @@ func _save_conf() -> void:
 	var c := ConfigFile.new()
 	c.load(_cfg_path)  # 保留 enabled 等其他键
 	c.set_value(SECTION, "enabled", true)
+	c.set_value(SECTION, "country", conf.country)
 	for f in FIELDS:
 		c.set_value(SECTION, f[0], conf[f[0]])
 	for f in FLAGS:
@@ -109,44 +309,109 @@ func _save_conf() -> void:
 	_show_toast("设置已保存" if err == OK else "保存失败（错误 %d）" % err, 3.0)
 
 
-func _apply_supply_pct() -> void:
-	if _ai_supply_script == null:
-		return
+func _apply_supply_pct(active: bool) -> void:
 	var pct := int(conf.ai_supply_pct)
-	if pct > 0:
-		_ai_supply_script.set("_shell_pct", clampi(pct, 10, 400))
+	var wanted := clampi(pct, 10, 400) if active and pct > 0 else -1
+	if _ai_supply_script == null or wanted == _applied_supply_pct:
+		return
+	_ai_supply_script.set("_shell_pct", wanted)
+	_applied_supply_pct = wanted
+
+
+func _apply_unit_cap(active: bool) -> void:
+	if _men_cap_script == null:
+		return
+	var wanted := int(conf.unit_cap) if active else 0
+	var battle := _solo_lan()
+	if battle != null and battle.has_method(&"set_unit_cap_override"):
+		battle.call(&"set_unit_cap_override", wanted)
+		wanted = 0
+	if wanted == _applied_unit_cap:
+		return
+	if wanted > 0:
+		if _original_unit_cap < 0:
+			_original_unit_cap = int(_men_cap_script.call(&"limit"))
+		_men_cap_script.call(&"set_limit", wanted)
 	else:
-		_ai_supply_script.set("_shell_pct", -1)
+		_men_cap_script.call(&"set_limit", _original_unit_cap)
+		_original_unit_cap = -1
+	_applied_unit_cap = wanted
 
 
 # ------------------------------------------------------------------ 对局
 func _physics_process(delta: float) -> void:
 	var g := get_tree().current_scene
-	if g == null or g.get("supply") == null or g.get("cfg") == null:
+	_bind_skirmish_menu(g)
+	_sync_china_armor(g)
+	if g == null or g.get("supply") == null or g.get("cfg") == null or not _applies(g):
+		_apply_supply_pct(false)
+		_apply_unit_cap(false)
+		_reset_battle_tools()
 		_update_count(-1.0)
 		return
-	if not _applies(g):
+	_apply_supply_pct(true)
+	if bool(g.get("match_over")):
+		_apply_unit_cap(false)
+		_release(g.get("rts_commander"))
+		_reset_battle_tools()
 		_update_count(-1.0)
-		return
-	# F8 仍可用。暂停期间保留当前保护期状态，恢复后再推进对局逻辑。
-	if get_tree().paused:
 		return
 	var cmd = g.get("rts_commander")
 	var cq = _conquest(g)
+	_apply_unit_cap(cmd != null or cq != null)
+	# F8 仍可用。暂停期间保留当前保护期状态，恢复后再推进对局逻辑。
+	if get_tree().paused:
+		return
+	if _instant_production.button_pressed:
+		_reinforcements.advance_production(g)
+	var solo_lan := _solo_lan()
 	var cmd_id: int = cmd.get_instance_id() if cmd != null and is_instance_valid(cmd) else 0
 	var cq_id: int = cq.get_instance_id() if cq != null else 0
 	if g.get_instance_id() != _game_id or cmd_id != _cmd_id or (cq_id != 0 and cq_id != _cq_id):
 		_new_match(g, cmd_id, cq_id)
-	if bool(g.get("match_over")):
-		_release(cmd)
-		_update_count(-1.0)
-		return
+	if _lock_health.button_pressed and (cmd != null or cq != null):
+		_protection.apply(g)
+	if _infinite_ammo.button_pressed and (cmd != null or cq != null):
+		SkirmishTools.keep_infinite_ammo(g)
 
 	if cq != null and not _tickets_done:
-		_set_tickets(g, cq)
+		_set_tickets(g, cq, solo_lan == null)
 	if not _supply_done:
 		_supply_done = true
 		_set_player_supply(g)
+	if not _men_done and (cmd != null or cq != null):
+		_men_done = true
+		_set_player_men(g)
+	if cmd != null or cq != null:
+		_roster_t -= delta
+		if _roster_t <= 0.0:
+			_roster_t = 0.25
+			_tools.observe_squads(g)
+	var magazines := int(conf.infantry_mag_floor)
+	var auto_resources := int(conf.supply_floor) > 0 or bool(conf.refill_manpower)
+	if (cmd != null or cq != null) and (auto_resources or magazines > 0):
+		_resource_t -= delta
+		if _resource_t <= 0.0:
+			_resource_t = 0.5
+			if auto_resources:
+				_refill_resources(g)
+			if magazines > 0:
+				SkirmishTools.refill_magazines(g, magazines)
+
+	if solo_lan != null:
+		# F10 pauses the shared AI commander and allied AI seats for this match.
+		var countdown: Vector2i = solo_lan.call(&"grace_state")
+		solo_lan.call(&"set_countdown_visible", bool(conf.show_countdown))
+		if countdown.y > 0:
+			if bool(conf.hold_tickets) and cq != null:
+				_keep_tickets(cq)
+		elif not _grace_over:
+			_grace_over = true
+			if countdown.x > 0:
+				_bonus(g)
+		_update_count(-1.0)
+		_scale_waves(g, cmd)
+		return
 
 	var clock := _clock(cq, cmd, delta)
 	var grace := float(conf.grace_minutes) * 60.0
@@ -157,7 +422,7 @@ func _physics_process(delta: float) -> void:
 			_squad_t = 1.0
 			_hold_squads(g)
 		if bool(conf.hold_tickets) and cq != null:
-			_keep_tickets(g, cq)
+			_keep_tickets(cq)
 		_update_count(grace - clock)
 	else:
 		if _held or (not _grace_over and grace > 0.0):
@@ -176,11 +441,17 @@ func _applies(g: Node) -> bool:
 	var cfg = g.get("cfg")
 	if int(cfg.get("mode")) != _rts_mode or bool(cfg.get("tutorial")) or bool(cfg.get("backdrop")):
 		return false
-	if _net_script != null:
-		var role = _net_script.get("role")
-		if role != null and int(role) != 0:
-			return false  # 联机对局不改
-	return true
+	return _net_script != null and (_net_script.get("role") == 0 or _solo_lan() != null)
+
+
+func _solo_lan() -> Node:
+	if _net_script == null:
+		return null
+	var session := _net_script.get("session") as Node
+	if not is_instance_valid(session) or not session.has_meta(SOLO_BATTLE):
+		return null
+	var battle := session.get_meta(SOLO_BATTLE) as Node
+	return battle if is_instance_valid(battle) and battle.call(&"solo_tools_available") else null
 
 
 func _conquest(g: Node) -> Object:
@@ -197,11 +468,15 @@ func _new_match(g: Node, cmd_id: int, cq_id: int) -> void:
 	_cmd_id = cmd_id
 	_cq_id = cq_id
 	_tickets_done = false
+	_protected_tickets.clear()
 	if fresh_game:
 		_supply_done = false
+		_men_done = false
 		_grace_over = false
 		_held = false
 		_own_clock = 0.0
+		_resource_t = 0.0
+		_roster_t = 0.0
 		_wave_orig.clear()
 		_squad_goal.clear()
 
@@ -224,10 +499,13 @@ func _want(g: Node, team: int) -> int:
 	return int(conf.ai_tickets) if _is_ai(g, team) else int(conf.player_tickets)
 
 
-func _set_tickets(g: Node, cq: Object) -> void:
-	_tickets_done = true
+func _set_tickets(g: Node, cq: Object, apply_config: bool = true) -> void:
 	var t: Array = cq.get("tickets")
 	if t == null or t.is_empty():
+		return
+	_tickets_done = true
+	if not apply_config:
+		_protected_tickets = t.duplicate()
 		return
 	var top := 0.0
 	var changed := false
@@ -237,6 +515,7 @@ func _set_tickets(g: Node, cq: Object) -> void:
 			t[i] = float(want)
 			changed = true
 		top = maxf(top, float(t[i]))
+	_protected_tickets = t.duplicate()
 	if not changed:
 		return
 	cq.set("start", top)
@@ -268,9 +547,18 @@ func _set_player_supply(g: Node) -> void:
 	print("[备战时间] 玩家开局补给：%d" % want)
 
 
-func _on_add_supply() -> void:
+func _active_skirmish() -> Node:
 	var g := get_tree().current_scene
-	if g == null or g.get("supply") == null or g.get("cfg") == null or not _applies(g) or _conquest(g) == null and g.get("rts_commander") == null:
+	if g == null or g.get("supply") == null or g.get("cfg") == null or not _applies(g) or g.get("match_over"):
+		return null
+	if _conquest(g) == null and g.get("rts_commander") == null:
+		return null
+	return g
+
+
+func _on_add_supply() -> void:
+	var g := _active_skirmish()
+	if g == null:
 		_show_toast("请在遭遇战对局中使用", 3.0)
 		return
 	var n := int((_inputs["player_add_supply"] as SpinBox).value)
@@ -279,12 +567,161 @@ func _on_add_supply() -> void:
 	_show_toast("玩家补给 +%d" % n, 3.0)
 
 
-func _keep_tickets(g: Node, cq: Object) -> void:
+func _has_manpower(net: Object) -> bool:
+	return net.has_method(&"manpower_enabled") and bool(net.call(&"manpower_enabled")) \
+		and net.has_method(&"men") and net.has_method(&"men_max") \
+		and net.has_method(&"credit_men") and net.has_method(&"spend_men")
+
+
+func _set_player_men(g: Node) -> void:
+	var want := int(conf.player_start_men)
+	var net: Node = g.get("supply")
+	if want <= 0 or not _has_manpower(net):
+		return
+	for team in _human_teams(g):
+		var amount := minf(float(want), float(net.call(&"men_max", team)))
+		var delta := amount - float(net.call(&"men", team))
+		if delta > 0.0:
+			net.call(&"credit_men", team, delta)
+		elif delta < 0.0:
+			net.call(&"spend_men", team, -delta)
+		print("[备战时间] 第 %d 方开局人力：%.0f" % [team, float(net.call(&"men", team))])
+
+
+func _on_add_men() -> void:
+	var g := _active_skirmish()
+	if g == null:
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	var net: Node = g.get("supply")
+	if not _has_manpower(net):
+		_show_toast("当前对局未启用人力", 3.0)
+		return
+	var amount := float((_inputs["player_add_men"] as SpinBox).value)
+	var added := 0.0
+	for team in _human_teams(g):
+		var before := float(net.call(&"men", team))
+		net.call(&"credit_men", team, amount)
+		added += float(net.call(&"men", team)) - before
+	_show_toast("玩家人力 +%d" % roundi(added) if added > 0.0 else "玩家人力已达上限", 3.0)
+
+
+func _refill_resources(g: Node) -> void:
+	var net: Node = g.get("supply")
+	var floor_value := float(conf.supply_floor)
+	var refill_men := bool(conf.refill_manpower) and _has_manpower(net)
+	for team in _human_teams(g):
+		if floor_value > 0.0:
+			var needed := floor_value - float(net.call(&"balance", team))
+			if needed > 0.01:
+				net.call(&"credit", team, needed)
+		if refill_men:
+			var needed := float(net.call(&"men_max", team)) - float(net.call(&"men", team))
+			if needed > 0.01:
+				net.call(&"credit_men", team, needed)
+
+
+func _on_apply_tickets() -> void:
+	var g := _active_skirmish()
+	var cq := _conquest(g) if g != null else null
+	if cq == null:
+		_show_toast("请在单人征服对局中使用", 3.0)
+		return
+	conf.player_tickets = int((_inputs["player_tickets"] as SpinBox).value)
+	conf.ai_tickets = int((_inputs["ai_tickets"] as SpinBox).value)
+	_set_tickets(g, cq)
+	_show_toast("已应用本局票数", 3.0)
+
+
+func _keep_tickets(cq: Object) -> void:
 	var t: Array = cq.get("tickets")
-	var start := float(cq.get("start"))
-	for i in t.size():
-		var want := _want(g, i)
-		t[i] = float(want) if want > 0 else start
+	if t.size() == _protected_tickets.size():
+		t.assign(_protected_tickets)
+
+
+func _on_speed(index: int) -> void:
+	if _active_skirmish() == null:
+		_reset_battle_tools()
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	_tools.set_speed(SPEEDS[index])
+
+
+func _reset_battle_tools() -> void:
+	_tools.restore_speed()
+	_tools.restore_fog()
+	if _lock_health.button_pressed:
+		_lock_health.set_pressed_no_signal(false)
+		_protection.clear()
+	if _infinite_ammo.button_pressed:
+		_infinite_ammo.set_pressed_no_signal(false)
+	if _speed.selected != 1:
+		_speed.select(1)
+	_instant_production.set_pressed_no_signal(false)
+
+
+func _exit_tree() -> void:
+	_apply_unit_cap(false)
+	if not _east_overlay.is_empty():
+		DirAccess.remove_absolute(_east_overlay)
+	_tools.restore_speed()
+	_tools.restore_fog()
+	_protection.clear()
+
+
+func _on_lock_health(enabled: bool) -> void:
+	if not enabled:
+		_protection.clear()
+		return
+	var g := _active_skirmish()
+	if g == null:
+		_lock_health.set_pressed_no_signal(false)
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	_protection.apply(g)
+
+
+func _on_infinite_ammo(enabled: bool) -> void:
+	if not enabled:
+		return
+	var g := _active_skirmish()
+	if g == null:
+		_infinite_ammo.set_pressed_no_signal(false)
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	SkirmishTools.keep_infinite_ammo(g)
+	_show_toast("已开启无限火力（弹药不消耗）", 2.5)
+
+
+func _on_battle_action(action: Callable, caption: String) -> void:
+	var g := _active_skirmish()
+	if g == null:
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	var count: int = action.call(g)
+	_show_toast("%s · %d 个单位" % [caption, count] if count > 0 else "没有需要此项操作的己方单位", 3.0)
+
+
+func _on_reveal_fog() -> void:
+	var g := _active_skirmish()
+	if g == null:
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	var fog := g.get("fog") as Node3D
+	if not is_instance_valid(fog) or not fog.has_method(&"reveal_all"):
+		_show_toast("本局没有可揭开的迷雾", 3.0)
+		return
+	_tools.reveal_fog(fog)
+	_show_toast("已揭开本局迷雾", 3.0)
+
+
+func _on_reinforce_squads() -> void:
+	var g := _active_skirmish()
+	if g == null:
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	var count := _tools.reinforce_squads(g)
+	_show_toast("已向原小队补入 %d 名步兵" % count if count > 0 else "己方存活步兵小队没有缺员", 3.0)
 
 
 func _hold(cmd: Object) -> void:
@@ -388,7 +825,7 @@ func _scale_one(p: Object, k: float) -> void:
 
 
 # ------------------------------------------------------------------ 界面
-func _build_ui() -> void:
+func _build_ui(reinforcement_ready: bool) -> void:
 	_theme = Theme.new()
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC"])
@@ -426,48 +863,85 @@ func _build_ui() -> void:
 	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
 	var title := Label.new()
-	title.text = "备战时间 mod  v%s" % VERSION
+	title.text = "Defilade 单人修改器  v%s" % VERSION
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", Color(0.79, 0.66, 0.36))
 	box.add_child(title)
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 6)
-	box.add_child(grid)
-	for f in FIELDS:
-		var l := Label.new()
-		l.text = f[5]
-		l.tooltip_text = f[6]
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		grid.add_child(l)
-		var s := SpinBox.new()
-		s.min_value = float(f[2])
-		s.max_value = float(f[3])
-		s.step = float(f[4])
-		s.custom_minimum_size.x = 130
-		s.tooltip_text = f[6]
-		grid.add_child(s)
-		_inputs[f[0]] = s
-	for f in FLAGS:
-		var cb := CheckBox.new()
-		cb.text = f[2]
-		cb.tooltip_text = f[3]
-		box.add_child(cb)
-		_inputs[f[0]] = cb
+	var tabs := TabContainer.new()
+	tabs.custom_minimum_size.x = 450
+	box.add_child(tabs)
+	var prep := _add_tab(tabs, "备战")
+	var country_row := HBoxContainer.new()
+	prep.add_child(country_row)
+	var country_label := Label.new()
+	country_label.text = "国家"
+	country_row.add_child(country_label)
+	_country_pick = OptionButton.new()
+	_country_pick.add_item("乌军")
+	_country_pick.add_item("俄军")
+	_country_pick.add_item("中国")
+	_country_pick.set_item_tooltip(2, "沿用俄军装备列表，载具换成中国型号；需要安装中国装甲 MOD")
+	_country_pick.select(COUNTRIES.find(conf.country))
+	_country_pick.tooltip_text = "保存后，从游戏主菜单的原版遭遇战入口开始新对局时生效"
+	_country_pick.disabled = _army_codes.is_empty()
+	country_row.add_child(_country_pick)
+	_add_fields(prep, PREPARATION_FIELDS, PREPARATION_FLAGS)
+	_add_button(prep, "将上面的票数应用到本局", _on_apply_tickets)
+	var resources := _add_tab(tabs, "资源")
+	_add_fields(resources, RESOURCE_FIELDS, RESOURCE_FLAGS)
+	var resource_actions := HBoxContainer.new()
+	resources.add_child(resource_actions)
+	_add_button(resource_actions, "给玩家加补给", _on_add_supply)
+	_add_button(resource_actions, "给玩家加人力", _on_add_men)
+	var battle := _add_tab(tabs, "战场")
+	_add_fields(battle, BATTLE_FIELDS, [])
+	var speed_row := HBoxContainer.new()
+	battle.add_child(speed_row)
+	var speed_label := Label.new()
+	speed_label.text = "对局速度"
+	speed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed_row.add_child(speed_label)
+	_speed = OptionButton.new()
+	for speed in SPEEDS:
+		_speed.add_item("%s×" % speed)
+	_speed.select(1)
+	_speed.item_selected.connect(_on_speed)
+	speed_row.add_child(_speed)
+	_add_button(battle, "恢复己方步兵生命值（含倒地）", _on_battle_action.bind(SkirmishTools.heal_infantry, "已恢复生命值"))
+	_add_button(battle, "一键补满己方残编步兵", _on_reinforce_squads)
+	_lock_health = CheckButton.new()
+	_lock_health.text = "己方锁血无敌"
+	_lock_health.tooltip_text = "防护己方步兵、载具、基地和生产设施。当前单人对局生效"
+	_lock_health.toggled.connect(_on_lock_health)
+	battle.add_child(_lock_health)
+	_infinite_ammo = CheckButton.new()
+	_infinite_ammo.text = "无限火力（弹药不消耗）"
+	_infinite_ammo.tooltip_text = "己方步兵、坦克、步战车、防空、火炮、导弹车与直升机弹药实时保持满额不消耗，且不卡壳"
+	_infinite_ammo.toggled.connect(_on_infinite_ammo)
+	battle.add_child(_infinite_ammo)
+	_add_button(battle, "维修己方存活载具", _on_battle_action.bind(SkirmishTools.repair_vehicles, "已维修载具"))
+	_add_button(battle, "清除己方步兵压制和卡壳", _on_battle_action.bind(SkirmishTools.steady_infantry, "已恢复步兵状态"))
+	_add_button(battle, "揭开本局迷雾", _on_reveal_fog)
+
+	var reinforcements := _add_tab(tabs, "出兵")
+	_instant_production = CheckButton.new()
+	_instant_production.text = "瞬间出兵"
+	_instant_production.tooltip_text = "己方已下单的部队免等待，仍按原规则扣费并从生产设施出场"
+	_instant_production.disabled = not reinforcement_ready
+	_instant_production.toggled.connect(_toggle_instant_production)
+	reinforcements.add_child(_instant_production)
+	_summon_infantry = _add_summon_row(reinforcements, "召唤兵种", false)
+	_summon_vehicle = _add_summon_row(reinforcements, "召唤载具", true)
+	var summon_note := _make_label(13, Color(0.7, 0.7, 0.66))
+	summon_note.text = "在己方出生区附近免费召唤，支持双方装备。"
+	reinforcements.add_child(summon_note)
 
 	var note := Label.new()
-	note.text = "票数在下一局开始时生效；其他设置立即生效。\n鼠标停在项目上可看说明。按 F8 关闭。"
+	note.text = "开局数值在下一局生效。按 F8 关闭。"
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(0.7, 0.7, 0.66))
 	box.add_child(note)
-
-	var add := Button.new()
-	add.text = "给玩家加补给（对局中）"
-	add.tooltip_text = "立即给玩家加上「一键加补给数量」的补给点数，方便测试"
-	add.pressed.connect(_on_add_supply)
-	box.add_child(add)
 
 	var free := Label.new()
 	free.text = "本 mod 免费分享，禁止倒卖。如果你是付费获得的，请举报卖家。"
@@ -511,6 +985,85 @@ func _build_ui() -> void:
 	_fill_inputs()
 
 
+func _add_tab(tabs: TabContainer, caption: String) -> VBoxContainer:
+	var tab := VBoxContainer.new()
+	tab.name = caption
+	tab.add_theme_constant_override("separation", 8)
+	tabs.add_child(tab)
+	return tab
+
+
+func _add_button(parent: Container, caption: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+
+func _add_summon_row(tab: VBoxContainer, caption: String, vehicles: bool) -> OptionButton:
+	var row := HBoxContainer.new()
+	tab.add_child(row)
+	var picker := OptionButton.new()
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reinforcements.fill_picker(picker, vehicles)
+	picker.disabled = picker.item_count == 0
+	picker.get_popup().max_size.y = 340
+	row.add_child(picker)
+	var button := Button.new()
+	button.text = caption
+	button.disabled = picker.disabled
+	button.pressed.connect(_summon.bind(picker, vehicles))
+	row.add_child(button)
+	return picker
+
+
+func _toggle_instant_production(enabled: bool) -> void:
+	if enabled and _active_skirmish() == null:
+		_instant_production.set_pressed_no_signal(false)
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+
+
+func _summon(picker: OptionButton, vehicles: bool) -> void:
+	var game := _active_skirmish()
+	if game == null:
+		_show_toast("请在单人遭遇战进行中使用", 3.0)
+		return
+	var kind := picker.get_selected_id()
+	if kind < 0:
+		return
+	var problem := _reinforcements.summon(game, vehicles, kind)
+	_show_toast("已召唤 " + picker.get_item_text(picker.selected) if problem.is_empty() else problem, 3.0)
+
+
+func _add_fields(parent: VBoxContainer, fields: Array, flags: Array) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 6)
+	parent.add_child(grid)
+	for f in fields:
+		var label := Label.new()
+		label.text = f[5]
+		label.tooltip_text = f[6]
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(label)
+		var spinner := SpinBox.new()
+		spinner.min_value = float(f[2])
+		spinner.max_value = float(f[3])
+		spinner.step = float(f[4])
+		spinner.custom_minimum_size.x = 130
+		spinner.tooltip_text = f[6]
+		grid.add_child(spinner)
+		_inputs[f[0]] = spinner
+	for f in flags:
+		var check := CheckBox.new()
+		check.text = f[2]
+		check.tooltip_text = f[3]
+		parent.add_child(check)
+		_inputs[f[0]] = check
+
+
 func _make_label(size: int, col: Color) -> Label:
 	var l := Label.new()
 	l.theme = _theme
@@ -526,23 +1079,33 @@ func _make_label(size: int, col: Color) -> Label:
 
 
 func _fill_inputs() -> void:
+	_country_pick.select(COUNTRIES.find(conf.country))
 	for f in FIELDS:
 		(_inputs[f[0]] as SpinBox).value = float(conf[f[0]])
 	for f in FLAGS:
 		(_inputs[f[0]] as CheckBox).button_pressed = bool(conf[f[0]])
+	var battle := _solo_lan()
+	if battle != null:
+		var countdown: Vector2i = battle.call(&"grace_state")
+		(_inputs["grace_minutes"] as SpinBox).value = countdown.x / 60.0
 
 
 func _on_save() -> void:
+	conf.country = COUNTRIES[_country_pick.selected]
 	for f in FIELDS:
 		var v := (_inputs[f[0]] as SpinBox).value
 		conf[f[0]] = float(v) if f[1] is float else int(round(v))
 	for f in FLAGS:
 		conf[f[0]] = (_inputs[f[0]] as CheckBox).button_pressed
+	var battle := _solo_lan()
+	if battle != null and not _grace_over:
+		battle.call(&"set_grace", roundi(float(conf.grace_minutes) * 60.0))
+	_apply_unit_cap(_active_skirmish() != null)
 	_save_conf()
-	_apply_supply_pct()
 
 
 func _on_reset() -> void:
+	_country_pick.select(0)
 	for f in FIELDS:
 		(_inputs[f[0]] as SpinBox).value = float(f[1])
 	for f in FLAGS:

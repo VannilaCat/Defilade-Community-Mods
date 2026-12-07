@@ -16,6 +16,7 @@ static var _tpl: Array = []   # [pattern, out(Array), compiled RegEx or null]
 static var _by_word := {}     # 首个单词(小写) -> PackedInt32Array 模板序号
 static var _by_anchor := {}   # 以占位符开头的模板：锚点单词 -> 模板序号
 static var _cache := {}
+static var _lookup_lock := Mutex.new()
 static var _letters: RegEx
 static var _split_markup: RegEx
 static var _split_line: RegEx
@@ -81,8 +82,12 @@ static func t(v: Variant) -> String:
 	var s := str(v) if typeof(v) != TYPE_STRING else (v as String)
 	if not enabled or s.length() < 2:
 		return s
+	# Translation callbacks can run while the game builds scenes on a worker.
+	# Lookups also compile templates and update shared dictionaries.
+	_lookup_lock.lock()
 	var hit = _cache.get(s)
 	if hit != null:
+		_lookup_lock.unlock()
 		return hit
 	var r := _tr(s, 0)
 	if _cache.size() > MAX_CACHE:
@@ -90,6 +95,7 @@ static func t(v: Variant) -> String:
 	_cache[s] = r
 	if log_missing and r == s and _letters.search(s) != null and not has_cjk(s):
 		missing[s] = true
+	_lookup_lock.unlock()
 	return r
 
 
@@ -309,7 +315,9 @@ static func release() -> void:
 			f.fallbacks = []
 	_attached.clear()
 	_fonts.clear()
+	_lookup_lock.lock()
 	_cache.clear()
+	_lookup_lock.unlock()
 
 
 ## 中文断行：把文本切成可换行的片段（中文逐字、英文按词、标点黏在前一段）。
@@ -491,11 +499,13 @@ static func has_cjk(s: String) -> bool:
 
 
 static func save_missing() -> void:
-	if missing.is_empty():
+	_lookup_lock.lock()
+	var keys := missing.keys()
+	_lookup_lock.unlock()
+	if keys.is_empty():
 		return
 	var f := FileAccess.open("user://zh_missing.txt", FileAccess.WRITE)
 	if f:
-		var keys := missing.keys()
 		keys.sort()
 		for k in keys:
 			f.store_line(String(k).c_escape())

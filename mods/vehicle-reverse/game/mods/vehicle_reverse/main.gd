@@ -1,0 +1,151 @@
+extends Node
+## Defilade 载具倒车 MOD。作者：香草的萌物主（VannilaCat）。
+
+const ACTION := &"vannilacat_vehicle_reverse"
+const GAME_SCRIPT := "res://scripts/core/game.gdc"
+const UNLOCKED_MAPS_GAME_HASH := "8566d4725cbaa4884e3eee8e019b15a5"
+const COMMAND_SCRIPT := "res://scripts/ui/command.gdc"
+const ZH_COMMAND_HASH := "43917c956c10135988a0f45e7fa0c720"
+const GAME_FILES := {
+	GAME_SCRIPT: "f0e2e31bcb582623a7bbddf780fa6dcf",
+	COMMAND_SCRIPT: "f33c2a03a2c58f5be61e203ec9101775",
+	"res://scripts/vehicles/way_back.gdc": "602339db9b6551881794cd4c43b63237",
+}
+
+var _way_back: Script
+var _tracks := -1
+var _straight := -1
+var _aiming: Node
+var _hint: Label
+
+
+func _ready() -> void:
+	set_process_unhandled_input(false)
+	set_process_input(false)
+	set_process(false)
+	for path: String in GAME_FILES:
+		var hash := FileAccess.get_md5(path)
+		if (hash != GAME_FILES[path] and not (path == COMMAND_SCRIPT and hash == ZH_COMMAND_HASH)
+				and not (path == GAME_SCRIPT and hash == UNLOCKED_MAPS_GAME_HASH)):
+			print("[载具倒车] 当前游戏构建尚未验证，已停用。")
+			return
+	_way_back = load("res://scripts/vehicles/way_back.gd") as Script
+	if _way_back == null:
+		return
+	var modes: Dictionary = _way_back.get_script_constant_map().get("Mode", {})
+	_tracks = int(modes.get("TRACKS", -1))
+	_straight = int(modes.get("STRAIGHT", -1))
+	if _tracks < 0 or _straight < 0:
+		return
+	if not InputMap.has_action(ACTION):
+		InputMap.add_action(ACTION)
+		var key := InputEventKey.new()
+		key.keycode = KEY_F7
+		InputMap.action_add_event(ACTION, key)
+	set_process_unhandled_input(true)
+	set_process_input(true)
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	_hint = Label.new()
+	_hint.text = "倒车 · 左键选地面，Esc 取消"
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_color_override("font_color", Color("ffe0a6"))
+	_hint.add_theme_constant_override("outline_size", 6)
+	layer.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_hint.offset_top = -145.0
+	_hint.hide()
+	print("[载具倒车] R 后左键指定倒车目标，F7 沿原路撤回。")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed(ACTION, false, true):
+		return
+	var command := _command()
+	if command != null:
+		_cancel_aim()
+		# Same command as the game's double-tap R shortcut.
+		command.call("order_way_back", PackedVector3Array(), _tracks)
+		get_viewport().set_input_as_handled()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_R and not (event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed):
+			if is_instance_valid(_aiming):
+				_cancel_aim()
+			else:
+				_aiming = _command()
+				if _aiming != null:
+					_hint.show()
+					set_process(true)
+			# Keep the original double-R and held-R shortcuts available.
+		elif event.keycode == KEY_ESCAPE and is_instance_valid(_aiming):
+			_cancel_aim()
+			get_viewport().set_input_as_handled()
+	if not is_instance_valid(_aiming) or not event is InputEventMouseButton or not event.pressed:
+		return
+	if event.button_index == MOUSE_BUTTON_RIGHT:
+		_cancel_aim()
+	elif event.button_index == MOUSE_BUTTON_LEFT:
+		var command := _command()
+		var hovered := get_viewport().gui_get_hovered_control()
+		if command != _aiming or (hovered != null and hovered.mouse_filter == Control.MOUSE_FILTER_STOP):
+			_cancel_aim()
+			return
+		var at: Vector3 = command.call(&"_ground_under_mouse")
+		var arena: Node = get_tree().current_scene.get("arena")
+		if arena != null and at.is_finite() and maxf(absf(at.x), absf(at.z)) < float(arena.get("half")):
+			command.call("order_way_back", PackedVector3Array([at]), _straight)
+			_cancel_aim()
+		get_viewport().set_input_as_handled()
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_aiming) or _command() != _aiming:
+		_cancel_aim()
+
+
+func _cancel_aim() -> void:
+	_aiming = null
+	_hint.hide()
+	set_process(false)
+
+
+func _command() -> Node:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit:
+		return null
+	var game := get_tree().current_scene
+	if game == null or not game.has_method("net_build_match") or bool(game.get("_noinput")):
+		return null
+	if _menu_open(game) or not bool(_way_back.get("on")):
+		return null
+	var command := game.get("command") as Node
+	if command == null or not command.has_method("order_way_back"):
+		return null
+	if bool(command.get("spectating")) or bool(command.get("out_watching")) or bool(command.get("build_mode")):
+		return null
+	if bool(command.call("placing_order")):
+		return null
+	var drag := command.get("way_back_drag") as Object
+	if is_instance_valid(drag) and bool(drag.get("pressing")):
+		return null
+	var vehicles: Array = command.get("selected_vehicles")
+	for vehicle: Node3D in vehicles:
+		if is_instance_valid(vehicle) and not bool(vehicle.get("dead")) and vehicle.get("heli") == null:
+			return command
+	return null
+
+
+func _menu_open(game: Node) -> bool:
+	var pause: Node = game.get("pause_menu")
+	if is_instance_valid(pause) and bool(pause.get("is_open")):
+		return true
+	for field: String in ["menu", "tester_menu", "force_menu", "loadout_menu", "army_menu"]:
+		var panel: Object = game.get(field)
+		if is_instance_valid(panel) and bool(panel.get("visible")):
+			return true
+	return false

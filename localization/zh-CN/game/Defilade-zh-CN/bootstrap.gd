@@ -55,13 +55,22 @@ static func _partial_overlay(dir: String, overlay: String, game_ver: String, tut
 	var cache := "user://zh_overlay_%s.zip" % key
 	var info := "user://zh_overlay_%s.txt" % key
 	if FileAccess.file_exists(cache):
-		print("[zh-CN] 逐文件复用汉化补丁：" + FileAccess.get_file_as_string(info))
-		return cache
+		# 缓存可能因上次写到一半退出、或两个游戏进程同时生成而损坏：打不开就删掉重建
+		var check := ZIPReader.new()
+		var good := check.open(cache) == OK
+		if good:
+			good = not check.get_files().is_empty()
+			check.close()
+		if good:
+			print("[zh-CN] 逐文件复用汉化补丁：" + FileAccess.get_file_as_string(info))
+			return cache
+		push_warning("[zh-CN] 汉化补丁缓存已损坏，重新生成：" + cache)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cache))
 	var zr := ZIPReader.new()
 	if zr.open(overlay) != OK:
 		return ""
 	var zp := ZIPPacker.new()
-	var tmp := cache + ".tmp"
+	var tmp := cache + ".%d.tmp" % OS.get_process_id()
 	if zp.open(tmp) != OK:
 		zr.close()
 		return ""
@@ -90,7 +99,9 @@ static func _partial_overlay(dir: String, overlay: String, game_ver: String, tut
 			dropped.append(String(path).get_file())
 	zp.close()
 	zr.close()
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(cache))
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(cache)) != OK:
+		# 另一个进程已经先生成好了同一个缓存：用它的，删掉自己的临时文件
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	var summary := "%d / %d 个文件可用%s" % [kept, index.size(),
 		("；已改动、改用原版：" + ", ".join(dropped)) if not dropped.is_empty() else ""]
 	var f := FileAccess.open(info, FileAccess.WRITE)
@@ -147,6 +158,10 @@ func _init() -> void:
 			print("[zh-CN] probe %s exists=%s size=%d md5=%s" % [p, FileAccess.file_exists(p),
 				FileAccess.get_file_as_bytes(p).size(), FileAccess.get_md5(p)])
 	var on := bool(cfg.get_value("zh", "enabled", true))
+	if not on or OS.get_cmdline_user_args().has("--defilade-no-zh"):
+		print("[zh-CN] Localization disabled for this launch.")
+		return
+	var runtime_only := bool(cfg.get_value("zh", "runtime_only", false)) or OS.get_cmdline_user_args().has("--defilade-zh-runtime-only")
 	# Steam 热更新和不同平台都可能有资源差异，始终验证原版文件。
 	var game_ver := _game_version()
 	var built := ConfigFile.new()
@@ -165,12 +180,12 @@ func _init() -> void:
 		if kv.size() == 2:
 			_keys.append([float(kv[0]), OS.find_keycode_from_string(kv[1].strip_edges())])
 	var overlay := dir.path_join(OVERLAY)
-	if on and FileAccess.file_exists(overlay):
+	if runtime_only:
+		print("[zh-CN] Runtime-only Chinese translation. Native game scripts retained.")
+	elif FileAccess.file_exists(overlay):
 		var pack := _partial_overlay(dir, overlay, game_ver, bool(cfg.get_value("zh", "tutorial_overlays", true)))
 		if pack != "" and not ProjectSettings.load_resource_pack(pack, true):
 			push_error("[zh-CN] 无法加载汉化资源包 " + pack)
-	if not on:
-		return
 	# 补丁脚本里 const Zh = preload("res://Defilade-zh-CN/zh.gd")：资源包挂上后两边是同一个脚本对象
 	Z = load("res://Defilade-zh-CN/zh.gd") if ResourceLoader.exists("res://Defilade-zh-CN/zh.gd") 		else load(dir.path_join("Defilade-zh-CN/zh.gd"))
 	if Z == null:

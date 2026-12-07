@@ -1,0 +1,62 @@
+简体中文汉化	Simplified Chinese localization
+载具维护 MOD	Vehicle Service Mod
+整合包组件	Mod pack components
+指定目录里找不到 Defilade.exe 和 Defilade.pck。	The selected folder does not contain Defilade.exe and Defilade.pck. 
+请选择游戏目录中的 Defilade.exe	Select Defilade.exe in the game folder
+所选目录缺少 Defilade.pck。	The selected folder is missing Defilade.pck. 
+已取消选择游戏目录。	Game folder selection cancelled.
+未找到 Defilade Demo 安装目录。	Could not find the Defilade Demo game folder.
+无法读取 Steam 库清单	Could not read the Steam library file
+无法读取 Steam 游戏清单	Could not read the Steam game manifest
+整合包文件清单包含无效路径	Invalid path in the mod pack manifest:
+无法安全操作此路径	Cannot safely modify this path:
+游戏目录需要写入权限，Windows 将请求管理员授权。	The game folder requires write access. Windows will request administrator permission.
+管理员操作未成功。请查看安装日志。	The administrator operation failed. See the install log.
+管理员操作已完成。	The administrator operation is complete.
+渲染配置路径不是普通文件	The renderer configuration path is not a regular file:
+找不到回退配置备份。	No renderer configuration backup was found.
+已恢复之前的游戏渲染回退配置。	Restored the previous renderer fallback configuration.
+没有检测到旧回退记录。可直接从 Steam 启动或使用 OpenGL 入口。	No previous fallback record was found. Launch from Steam or use Launch OpenGL.
+已清除旧的自动回退状态。下次通过 Steam 启动时，游戏会按原本的渲染设置运行。	Cleared the fallback record. Steam will use the original renderer settings on the next launch.
+备份 	Backup: 
+安装诊断	Installation diagnostics
+游戏目录 	Game folder: 
+检查包版本 	Package version: 
+缺失	Missing
+存在，保留本机设置	Present. Local settings kept.
+正常	OK
+其他加载器，占用同名位置	The loader belongs to another mod.
+与本包不同	Differs from this package
+F8 修改器已关闭。请打开「调试工具」，运行「一键修复整合mod.bat」。	The F8 trainer is disabled. Open Troubleshooting and run Repair Mod Pack.bat to re-enable it.
+发现文件夹套层 $location。正确位置为 mods\ai_grace\main.gd。	Unexpected nested folder: $location. The expected path is mods\ai_grace\main.gd.
+最近一次游戏日志中的版本、渲染器和 MOD 加载记录	Game build, renderer and mod status from the latest log:
+未找到游戏日志。安装后从 Steam 启动一次再检查。	Game log missing. Launch the game from Steam and run diagnostics again.
+诊断报告 	Diagnostic report: 
+请先退出正在运行的 Defilade Demo。	Close Defilade Demo first.
+找不到 Steam。可在 Steam 游戏启动选项中填写 	Steam was not found. Enter these options in the game's Steam launch options: 
+按回车键退出	Press Enter to exit
+请把 ZIP 完整解压到普通文件夹，再双击一键安装。当前目录缺少 payload.json 或 game 文件夹。	Extract the entire ZIP before installing. The payload.json file or game folder is missing.
+没有权限写入游戏目录。请用管理员权限运行安装，或将游戏移到可写的 Steam 库。	The game folder is not writable. Run as administrator or move the game to a writable Steam library.
+另一个整合包工具正在运行。	Another mod pack tool is running.
+请先安装整合包。	Install the mod pack first.
+settings.cfg 缺少 enabled 设置。	The enabled setting is missing from settings.cfg.
+下次启动使用简体中文。	Simplified Chinese will be used on the next launch.
+下次启动使用英文。	English will be used on the next launch.
+无效文件清单	Invalid receipt file list
+安装记录损坏。请打开「调试工具」，运行「一键修复整合mod.bat」。	The installation receipt is damaged. Open Troubleshooting and run Repair Mod Pack.bat.
+检测到其他加载器 avrt.dll。请先按该加载器的卸载说明处理。	A different avrt.dll loader is present. Follow its removal instructions first.
+安装工具与压缩包版本不匹配，请从对应的压缩包重新解压后运行。	Installer and package do not match. Extract a fresh copy of the ZIP.
+安装包包含了其他组件 	The package contains an unexpected component: 
+整合包文件缺失或损坏，请重新完整解压 	A package file is missing or damaged. Extract the entire ZIP again: 
+整合包文件清单缺少 	A required file is missing from the manifest: 
+已备份损坏的安装记录 	Backed up the damaged receipt: 
+已安装。请从 Steam 启动游戏。	installed. Launch the game from Steam.
+已校验加载器和 F8 修改器文件。进入主菜单后按 F8，笔记本可尝试 Fn+F8。	The loader and F8 trainer files were checked. Press F8 at the main menu. On a laptop, try Fn+F8.
+已卸载 $componentName。	Removed $componentName.
+没有找到新版工具的安装记录。手动安装的文件请按说明卸载。	No installation receipt was found. Use the manual removal instructions for files you copied yourself.
+请把 ZIP 解压到路径较短的文件夹，例如桌面的 DefiladeMod。	Extract the ZIP to a shorter path, such as a DefiladeMod folder on your desktop.
+请检查报错文件的写入权限、只读属性和 Windows 安全中心的拦截记录。	Check file permissions, the read-only attribute, and Protection History in Windows Security.
+文件正在被占用。退出游戏或释放报错文件后再安装。	A file is in use. Close the game or the program holding the file and try again.
+未能自动还原 	Could not restore 
+日志 $log	Log: $log
+无法写入安装日志。	Could not write the install log.

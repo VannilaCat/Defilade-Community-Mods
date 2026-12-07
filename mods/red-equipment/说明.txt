@@ -1,0 +1,23 @@
+Defilade 红方装备 MOD v1.0
+适配 Windows Defilade Demo v0.1.212（03 Dec 23:57）
+作者　香草的萌物主（VannilaCat）
+
+安装
+
+1. 退出游戏。使用带共用 MOD 加载器的新版 Windows 汉化，或先安装备战时间 MOD v1.2.1。
+2. 解压，把 game 内的 mods 文件夹复制到 Defilade.exe 同级。合并文件夹后应有 mods\red_equipment\main.gd。
+3. 从 Steam 启动并进入蓝方对红方的单人遭遇战。游戏内按 F9 打开「红方装备」，点击装备加入生产队列。再按 F9 可关闭面板。
+
+生产
+
+工厂生产 T-90、BMP-3、BTR-80、MT-LB、Kozak-5、BM-21 冰雹和 TOS-1A。Mi-24 雌鹿由直升机坪生产，先按原版流程建研究设施，再建直升机坪。
+
+订单占用己方设施的原版队列，按原版价格扣补给和乘员。出厂装备归玩家指挥。原版生产入口仍可用于蓝方装备。备战时间 MOD 可和本包一起使用，F8 是备战设置，F9 是红方装备。
+
+这个版本收录有独立编号的红方车辆和直升机。库布防空车、红方补给车型等共用编号的型号，以及随步兵班组发放的单兵武器，暂未加入扩展面板。
+
+卸载
+
+退出游戏，把 mods\red_equipment\mod.cfg 中的 enabled 改为 false，或删除 mods\red_equipment 文件夹。
+
+免费分享，商用须经作者书面授权。见 LICENSE.txt。
