@@ -45,15 +45,29 @@ func restore_fog() -> void:
 	_fog = null
 
 
+static func player_seat(game: Node) -> Vector2i:
+	var command := game.get("command") as Node
+	var supply := game.get("supply") as Node
+	if not is_instance_valid(command) or not is_instance_valid(supply) \
+			or command.get("spectating") or command.get("out_watching"):
+		return Vector2i(-1, -1)
+	var team := int(command.get("team"))
+	var force := int(command.get("force"))
+	if team < 0 or not game.call(&"human_team", team) or force < 0:
+		return Vector2i(-1, -1)
+	if supply.call(&"split", team) and force >= int(supply.call(&"forces_of", team)):
+		return Vector2i(-1, -1)
+	return Vector2i(team, force)
+
+
 static func player_unit(game: Node, unit: Node) -> bool:
 	if not is_instance_valid(unit) or unit.is_queued_for_deletion() or unit.get("dead"):
 		return false
-	var team: Variant = unit.get("team")
-	if not team is int:
+	var seat := player_seat(game)
+	if seat.x < 0 or unit.get("team") != seat.x:
 		return false
-	if game.has_method(&"owns"):
-		return bool(game.call(&"owns", unit))
-	return game.has_method(&"human_team") and bool(game.call(&"human_team", team))
+	var supply: Node = game.get("supply")
+	return not supply.call(&"split", seat.x) or unit.get("force") == seat.y
 
 
 static func _player_infantry(game: Node, soldier: Node) -> bool:
@@ -181,41 +195,70 @@ static func keep_infinite_ammo(game: Node) -> void:
 				if sub is Object and is_instance_valid(sub):
 					_top_up_weapon_obj(sub)
 
-	# 2) Vehicles, Artillery, AA, Helicopters & APS
+	# 2) Vehicles, Artillery, AA, Flak, Helicopters & APS — 所有己方单位完全不消耗弹药
 	var vehicles: Variant = game.get("vehicles")
 	if vehicles is Array:
 		for veh: Node in vehicles:
 			if not player_unit(game, veh):
 				continue
+			# 2a) 主炮/机枪/反坦克导弹弹药舱（hull_ammo）：直接补满 shells / stow / tows（绝不误调带参 refill(size)！）
 			var hull_ammo: Variant = veh.get("hull_ammo")
 			if hull_ammo is Object:
 				var ext_atgm := veh.has_meta(&"defilade_external_atgm")
-				var prev_shells: Variant = hull_ammo.get("shells") if ext_atgm else null
-				var prev_shells_max: Variant = hull_ammo.get("shells_max") if ext_atgm else null
-				if hull_ammo.has_method(&"refill"):
-					hull_ammo.call(&"refill")
-				else:
-					_top_up_weapon_obj(hull_ammo)
-				if ext_atgm and prev_shells_max is int and int(prev_shells_max) == 0:
-					hull_ammo.set("shells", int(prev_shells) if prev_shells is int else 0)
-					hull_ammo.set("shells_max", 0)
-			for comp_key: String in ["launcher", "aad"]:
+				var s_max: Variant = hull_ammo.get("shells_max")
+				if s_max is int and int(s_max) > 0 and not (ext_atgm and int(s_max) == 0):
+					if int(hull_ammo.get("shells")) < int(s_max):
+						hull_ammo.set("shells", int(s_max))
+				var st_max: Variant = hull_ammo.get("stow_max")
+				if st_max is int and int(st_max) > 0 and int(hull_ammo.get("stow")) < int(st_max):
+					hull_ammo.set("stow", int(st_max))
+				var t_max: Variant = hull_ammo.get("tows_max")
+				if t_max is int and int(t_max) > 0 and int(hull_ammo.get("tows")) < int(t_max):
+					hull_ammo.set("tows", int(t_max))
+				if hull_ammo.get("net_dry") is bool and bool(hull_ammo.get("net_dry")):
+					hull_ammo.set("net_dry", false)
+				if int(hull_ammo.get("phase")) != 0 and hull_ammo.has_method(&"cancel"):
+					hull_ammo.call(&"cancel")
+			# 2b) 载具已装填机枪/机炮弹链（_mg_belt）实时保持满链
+			if veh.has_method(&"_mg_belt_capacity") and veh.get("_mg_belt") is int:
+				var belt_cap := int(veh.call(&"_mg_belt_capacity"))
+				if belt_cap > 0 and int(veh.get("_mg_belt")) < belt_cap:
+					veh.set("_mg_belt", belt_cap)
+			# 2c) 火炮/火箭炮/战术导弹发射器（launcher）与防空导弹/自行高炮（aad / flak）
+			for comp_key: String in ["launcher", "aad", "flak"]:
 				var comp: Variant = veh.get(comp_key)
 				if comp is Object and is_instance_valid(comp):
 					_top_up_weapon_obj(comp)
+					if comp.has_method(&"full_rounds"):
+						var fr := int(comp.call(&"full_rounds"))
+						var cur_fr: Variant = comp.get("rounds")
+						if fr > 0 and cur_fr is int and int(cur_fr) < fr:
+							comp.set("rounds", fr)
+					var res_r: Variant = comp.get("reserve_rounds")
+					if res_r is int and int(res_r) < 30:
+						comp.set("reserve_rounds", 30)
+					if comp_key == "aad" and int(comp.get("state")) == 1:
+						comp.set("state", 0)
+						comp.set("_rearm_t", 0.0)
+			# 2d) 武装/运输直升机：火箭巢、地狱火导弹、干扰弹与视觉外挂实时满额
 			var heli: Variant = veh.get("heli")
 			if heli is Object and is_instance_valid(heli):
+				var visual_changed := false
 				var r_max: Variant = heli.get("rockets_max")
 				if r_max is int and int(r_max) > 0 and int(heli.get("rockets")) < int(r_max):
 					heli.set("rockets", int(r_max))
+					visual_changed = true
 				var hf_max: Variant = heli.get("hellfires_max")
 				if hf_max is int and int(hf_max) > 0 and int(heli.get("hellfires")) < int(hf_max):
 					heli.set("hellfires", int(hf_max))
+					visual_changed = true
 				var fl: Variant = heli.get("flares")
 				if fl is int and int(fl) < 6:
 					heli.set("flares", 6)
 				if heli.get("rearm_short") is bool and bool(heli.get("rearm_short")):
 					heli.set("rearm_short", false)
+				if visual_changed and heli.has_method(&"_show_stores"):
+					heli.call(&"_show_stores")
 			if veh.has_meta(&"defilade_aps_charges") and int(veh.get_meta(&"defilade_aps_charges")) < 4:
 				veh.set_meta(&"defilade_aps_charges", 4)
 
@@ -224,6 +267,7 @@ static func _top_up_weapon_obj(obj: Object) -> void:
 	var pairs := [
 		["rounds", "max_rounds"],
 		["shells", "shells_max"],
+		["stow", "stow_max"],
 		["tows", "tows_max"],
 		["missiles", "max_missiles"],
 		["missiles", "missiles_max"],
@@ -246,11 +290,17 @@ static func _top_up_weapon_obj(obj: Object) -> void:
 	var scr := obj.get_script() as Script
 	if scr != null:
 		var cm := scr.get_script_constant_map()
-		if cm.has("LOAD"):
-			var load_cap := int(cm["LOAD"])
-			var cur_r2: Variant = obj.get("rounds")
-			if load_cap > 0 and cur_r2 is int and int(cur_r2) < load_cap:
-				obj.set("rounds", load_cap)
+		for cname: String in ["LOAD", "ROUNDS"]:
+			if cm.has(cname):
+				var load_cap := int(cm[cname])
+				var cur_r2: Variant = obj.get("rounds")
+				if load_cap > 0 and cur_r2 is int and int(cur_r2) < load_cap:
+					obj.set("rounds", load_cap)
+		if cm.has("MISSILES"):
+			var m_cap := int(cm["MISSILES"])
+			var cur_m: Variant = obj.get("missiles")
+			if m_cap > 0 and cur_m is int and int(cur_m) < m_cap:
+				obj.set("missiles", m_cap)
 
 
 func observe_squads(game: Node) -> void:
@@ -310,7 +360,7 @@ func reinforce_squads(game: Node) -> int:
 
 static func _owned_foot_squad(game: Node, squad: Node, living: Array[Node3D]) -> bool:
 	return is_instance_valid(squad) and not squad.is_queued_for_deletion() and bool(squad.get("player")) \
-		and not living.is_empty() and player_unit(game, living[0]) and not game.get("_crew_squads").values().has(squad)
+		and not living.is_empty() and living.all(func(soldier: Node): return player_unit(game, soldier)) and not game.get("_crew_squads").values().has(squad)
 
 
 static func _infantry_kind(soldier: Node) -> int:

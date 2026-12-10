@@ -60,3 +60,9 @@ settings.cfg 缺少 enabled 设置。	The enabled setting is missing from settin
 未能自动还原 	Could not restore 
 日志 $log	Log: $log
 无法写入安装日志。	Could not write the install log.
+未找到可验证的整合包安装记录。	No verifiable mod pack installation record was found.
+检测到内容不同的加载器，已保留原文件。	A different loader was found. Its file was preserved.
+找不到本整合包的加载器。	The mod pack loader was not found.
+已暂停整合包加载器，MOD、配置和存档仍在。请从 Steam 启动游戏检查。	The mod loader is paused. Mods, settings and saves are still available. Launch from Steam to check startup.
+已恢复整合包加载器。	The mod pack loader has been restored.
+整合包加载器已暂停。	The mod pack loader is paused.

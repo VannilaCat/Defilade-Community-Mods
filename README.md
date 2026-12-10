@@ -4,9 +4,9 @@
 
 **《Defilade Demo》一站式社区增强项目：简体中文汉化 · F10 联机大厅 · F8 单人修改器 · 战场沙盒 · 21:9 长廊地图 · 全方位战斗优化**
 
-[![Version](https://img.shields.io/badge/整合包版本-v2.62-d4a84b?style=for-the-badge)](https://github.com/VannilaCat/Defilade-Community-Mods/releases)
+[![Version](https://img.shields.io/badge/整合包版本-v2.89-d4a84b?style=for-the-badge)](https://github.com/VannilaCat/Defilade-Community-Mods/releases)
 [![Game Build](https://img.shields.io/badge/适配游戏-Defilade%20Demo%200.1.212-3b82f6?style=for-the-badge)](https://store.steampowered.com/app/5592220/)
-[![LAN Lobby](https://img.shields.io/badge/联机大厅-v0.25%20·%20协议25-10b981?style=for-the-badge)](#f10-联机大厅与智能-ai-队友)
+[![LAN Lobby](https://img.shields.io/badge/联机大厅-v0.29%20·%202.89-map3-10b981?style=for-the-badge)](#f10-联机大厅与智能-ai-队友)
 [![Platform](https://img.shields.io/badge/平台-Windows%20Steam-6366f1?style=for-the-badge)](#快速安装)
 [![License](https://img.shields.io/badge/许可-非商业开源-f59e0b?style=for-the-badge)](LICENSE.txt)
 
@@ -19,15 +19,15 @@
 ---
 
 > [!IMPORTANT]
-> **联机版本要求**：联机大厅 `v0.25`（整合包 `v2.62`）使用大厅协议 25，**房主与加入者均需使用同版本整合包**（中英文整合包可互通联机），且游戏需为 Steam 版 `v0.1.212 (04 Dec 06:23)`。
+> **联机版本要求** 房主与客机均需使用 v2.89（房间版本 2.89-map3）和 Steam 版游戏 v0.1.212。中英文整合包可互通联机。
 
 ## ✨ 核心亮点
 
 | 维度 | 亮点内容 |
 | :--- | :--- |
-| 🌐 **F10 战术联机大厅 (`v0.25`)** | 暗色石板 + 拉丝金战术 UI；支持 **2v2 / 3v3 / 4v4 / 5v5 双队对抗** 与 **4 / 6 / 8 人混战**；一键复制本机局域网 / 虚拟局域网 IP；**每个 AI 席位独立调节**进攻积极性、补给倍率（50%–400%）与载具开关。 |
+| 🌐 **F10 战术联机大厅 (v0.29)** | 支持 **2v2–5v5 双队对抗**和 **4 / 6 / 8 人混战**。双队可分别设置固定运输补给倍率，每个 AI 席位可选原版或改进原版指挥，也可限制载具生产。 |
 | 🤖 **深度重构的 AI 队友** | 自动为每座存活基地补齐补给车、主动扩张 2–3 座前线基地（FOB）、建设兵营 / 工厂 / 研究所与雷达呼叫重装；防空车与火炮限额防扎堆、防空随主力前推护航、坦克拉扯风筝与受损回修。 |
-| 🗺️ **原创「钢铁长廊 21:9」超宽走廊地图** | 专为东西两翼正面拉锯设计的 21:9 狭长纵深战场（标准 `840×360` 3 点 / 超大 `1188×508` 5 点），带混凝土防壁与禁区护栏，**单人遭遇战、F10 联机大厅、战场沙盒**三处均已接入。 |
+| 🗺️ **原创地图** | 钢铁长廊 21:9、双河、沙漠平原与雪地村落，可在 F10 联机大厅、单人遭遇战及沙盒中选择。 |
 | 🛠️ **F8 单人修改器 (`v2.8`)** | 备战保护期倒计时、票数 / 补给 / 人力即时调节、单位锁血、**无限火力（全兵种与载具弹药不消耗）**、即时生产、全图去雾、倍速与呼叫增援。 |
 | 🧪 **战场沙盒模式** | 已直接集成至**主菜单**与**单人遭遇战选图页**；支持草地试验场、冬季农田、东线村庄、城区巷战与「钢铁长廊 21:9」自由摆兵、测距、变速与复盘。 |
 | 🎯 **全方位战斗与画面优化** | 基地/前哨外围红色禁建缓冲圈、防空反导自动拦截飞毛腿/东风-11、步兵可靠登车/登机、右键敌军精准攻击、工兵修车/补驾驶员、载具倒车、武器射程平衡与流畅画质模式。 |
@@ -54,7 +54,7 @@ flowchart LR
 | 目录 | 模块名称 | 核心功能 |
 | :--- | :--- | :--- |
 | [`localization/zh-CN`](localization/zh-CN) | 简体中文汉化 | Steam 直启版完整中文词库、自动断行、校验型脚本补丁与 `avrt.dll` 加载器源码 |
-| [`mods/lan`](mods/lan) | F10 联机大厅 (`v0.25`) | 多人局域网/虚拟局域网房间、独立 AI 席位设置、升级版 AI 队友、中心城区与「钢铁长廊 21:9」地图、火炮烟幕射击 |
+| [`mods/lan`](mods/lan) | F10 联机大厅 (`v0.29`) | 多人局域网/虚拟局域网房间、独立 AI 席位设置、升级版 AI 队友、中心城区与「钢铁长廊 21:9」地图、火炮烟幕射击 |
 | [`mods/ai-grace`](mods/ai-grace) | F8 单人修改器 (`v2.8`) | 保护期、资源/兵员上限、单位锁血、无限火力、即时生产、呼叫增援、超大东线村庄 |
 | [`mods/sandbox`](mods/sandbox) | 战场沙盒 | 主菜单/遭遇战双入口、5 种地形（含 21:9 长廊）、自由摆兵/工事/测距/变速/清场重开 |
 | [`mods/base-buffer`](mods/base-buffer) | 基地禁建缓冲圈 | 在基地/FOB/前哨外围显示红色禁建圈，防止贴脸造厂卡死补给车与出兵口 |
@@ -114,7 +114,7 @@ python mods/bundle/build.py <汉化包.zip> --china-update <中国阵营模型�
 
 ## 📝 更新日志
 
-最新版本：**v2.62**（2026-12）—— 全面 Bug 审计与修复（AI 工厂下单判定、21:9 走廊 HUD 误触、地图切换状态残留、无限火力弹匣容量修正、本机 IP 优先识别、孤儿控件清理等）。
+最新版本为 **v2.89**。M119、D-30 和 05 式自行榴弹炮在默认遭遇战的最大射程均为 520 米。详见[更新日志](CHANGELOG.md)和[验证报告](mods/bundle/验证报告-v2.89.md)。
 
 👉 查看完整版本历程：[CHANGELOG.md](CHANGELOG.md)
 
@@ -122,13 +122,13 @@ python mods/bundle/build.py <汉化包.zip> --china-update <中国阵营模型�
 
 ## 🌐 English Overview
 
-**Defilade Community Mod Pack (`v2.62`)** is a non-commercial community enhancement suite for *Defilade Demo* (`v0.1.212`, Windows Steam) created by **VannilaCat**:
+**Defilade Community Mod Pack (`v2.89`)** is a non-commercial community enhancement suite for *Defilade Demo* (`v0.1.212`, Windows Steam) created by **VannilaCat**:
 
-- **LAN Lobby (`F10`, Protocol `v0.25`)**: 2v2–5v5 team matches & 4/6/8-player FFA, one-click local IPv4 copy, per-AI seat controls (aggression, supply %, no-vehicles), upgraded allied AI (multi-truck economy, FOB expansion, radar call-ins, anti-AA-stacking, frontline escort), and the custom **Iron Corridor 21:9** ultra-wide map.
+- **LAN Lobby** (F10, v0.29, room build 2.89-map3). Team and free-for-all matches, independent AI seat settings, and the original Twin Rivers, Desert Plain, Snow Village and Iron Corridor maps.
 - **Solo Skirmish Trainer (`F8`, `v2.8`)**: Grace period countdown, tickets/supply/manpower controls, invulnerability, **Infinite Ammo**, instant production, fog toggle, and reinforcements.
 - **Battlefield Sandbox**: Accessible from both Main Menu and Skirmish Map Picker, with 5 terrains including the 21:9 corridor.
 - **Combat & QoL Suite**: Base no-build clearance rings, AA/Flak Scud interception, reliable infantry boarding & right-click attack, vehicle repair/re-crew & reverse, weapon range balance, and smooth graphics mode.
-- **Cross-play**: English and Chinese mod packs (`v2.62`) are fully compatible in multiplayer.
+- **Cross-play**: English and Chinese mod packs (`v2.89`) are fully compatible in multiplayer.
 
 ---
 

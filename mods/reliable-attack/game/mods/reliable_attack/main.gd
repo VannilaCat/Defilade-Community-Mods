@@ -18,6 +18,7 @@ var _overlay: Control
 var _hover_pos := Vector2.ZERO
 var _hover_show := false
 var _hover_can := false
+var _hover_tick := 0.0
 
 
 func _ready() -> void:
@@ -74,7 +75,7 @@ func _can_handle_mouse(game: Node, command: Node) -> bool:
 	return not men.is_empty() or not vehs.is_empty()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _compat:
 		return
 	var game := _battle()
@@ -85,6 +86,10 @@ func _process(_delta: float) -> void:
 	if not _can_handle_mouse(game, command):
 		_set_hover(false, Vector2.ZERO, false)
 		return
+	_hover_tick -= delta
+	if _hover_tick > 0.0:
+		return
+	_hover_tick = 0.06
 	# 若原版自己已经显示了攻击准星，不重复绘制
 	if command.call(&"_hover_attack_target") != null:
 		_set_hover(false, Vector2.ZERO, false)

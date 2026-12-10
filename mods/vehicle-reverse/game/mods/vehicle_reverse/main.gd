@@ -2,15 +2,8 @@ extends Node
 ## Defilade 载具倒车 MOD。作者：香草的萌物主（VannilaCat）。
 
 const ACTION := &"vannilacat_vehicle_reverse"
-const GAME_SCRIPT := "res://scripts/core/game.gdc"
-const UNLOCKED_MAPS_GAME_HASH := "8566d4725cbaa4884e3eee8e019b15a5"
-const COMMAND_SCRIPT := "res://scripts/ui/command.gdc"
-const ZH_COMMAND_HASH := "43917c956c10135988a0f45e7fa0c720"
-const GAME_FILES := {
-	GAME_SCRIPT: "f0e2e31bcb582623a7bbddf780fa6dcf",
-	COMMAND_SCRIPT: "f33c2a03a2c58f5be61e203ec9101775",
-	"res://scripts/vehicles/way_back.gdc": "602339db9b6551881794cd4c43b63237",
-}
+const GAME_VERSION := "0.1.212"
+const GAME_BUILD := "04 Dec 06:23"
 
 var _way_back: Script
 var _tracks := -1
@@ -23,14 +16,16 @@ func _ready() -> void:
 	set_process_unhandled_input(false)
 	set_process_input(false)
 	set_process(false)
-	for path: String in GAME_FILES:
-		var hash := FileAccess.get_md5(path)
-		if (hash != GAME_FILES[path] and not (path == COMMAND_SCRIPT and hash == ZH_COMMAND_HASH)
-				and not (path == GAME_SCRIPT and hash == UNLOCKED_MAPS_GAME_HASH)):
-			print("[载具倒车] 当前游戏构建尚未验证，已停用。")
-			return
+	# The lobby has already mounted the compatible reverse implementation.
+	# Check the game build and script API because the overlay changes its bytes.
+	var stamp := load("res://scripts/core/build_stamp.gd") as Script
+	if stamp == null:
+		return
+	var build := stamp.get_script_constant_map()
+	if build.get("VERSION") != GAME_VERSION or build.get("STAMP") != GAME_BUILD:
+		return
 	_way_back = load("res://scripts/vehicles/way_back.gd") as Script
-	if _way_back == null:
+	if _way_back == null or not _way_back.has_method("order"):
 		return
 	var modes: Dictionary = _way_back.get_script_constant_map().get("Mode", {})
 	_tracks = int(modes.get("TRACKS", -1))
@@ -73,15 +68,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_R and not (event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed):
+		if (event.keycode == KEY_R or event.physical_keycode == KEY_R) and not (event.alt_pressed or event.ctrl_pressed or event.shift_pressed or event.meta_pressed):
 			if is_instance_valid(_aiming):
 				_cancel_aim()
+				get_viewport().set_input_as_handled()
 			else:
 				_aiming = _command()
 				if _aiming != null:
 					_hint.show()
 					set_process(true)
-			# Keep the original double-R and held-R shortcuts available.
+			if is_instance_valid(_aiming):
+				get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE and is_instance_valid(_aiming):
 			_cancel_aim()
 			get_viewport().set_input_as_handled()
@@ -95,9 +92,17 @@ func _input(event: InputEvent) -> void:
 		if command != _aiming or (hovered != null and hovered.mouse_filter == Control.MOUSE_FILTER_STOP):
 			_cancel_aim()
 			return
+		var saved_pointer: Vector2 = command.get("stage_pointer")
+		command.set("stage_pointer", event.position)
 		var at: Vector3 = command.call(&"_ground_under_mouse")
+		command.set("stage_pointer", saved_pointer)
 		var arena: Node = get_tree().current_scene.get("arena")
 		if arena != null and at.is_finite() and maxf(absf(at.x), absf(at.z)) < float(arena.get("half")):
+			# The native drag shortcut can also see R on some layouts. Clear
+			# any pending native gesture before issuing the selected route.
+			var drag: Object = command.get("way_back_drag")
+			if is_instance_valid(drag):
+				drag.call("cancel")
 			command.call("order_way_back", PackedVector3Array([at]), _straight)
 			_cancel_aim()
 		get_viewport().set_input_as_handled()

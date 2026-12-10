@@ -141,8 +141,10 @@ switch ($Action) {
     if (-not (Test-Path -LiteralPath (Join-Path $Payload 'avrt.dll'))) { Say '汉化包不完整：缺少 game\avrt.dll。' Red; Pause-End; exit 1 }
     $avrt = Join-Path $dir 'avrt.dll'
     if ((Test-Path -LiteralPath $avrt) -and -not (Test-OurAvrt $avrt)) {
-        Say '游戏目录里已有一个不属于本汉化的 avrt.dll（可能来自其他模组），为避免冲突，安装已停止。' Red
-        Pause-End; exit 1
+        $bakDir = Join-Path $dir ('.defilade-thirdparty-backup\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        [IO.Directory]::CreateDirectory($bakDir) | Out-Null
+        Move-Item -LiteralPath $avrt -Destination (Join-Path $bakDir 'avrt.dll') -Force
+        Say "检测到第三方加载器 avrt.dll，已自动备份至 $bakDir 并替换为本汉化加载器。" Yellow
     }
     Remove-OldInstall
     if (-not (Test-Path -LiteralPath $pck)) {
@@ -152,6 +154,10 @@ switch ($Action) {
     $keep = $null
     if (Test-Path -LiteralPath $cfg) { $keep = [IO.File]::ReadAllText($cfg) }
     Copy-Item (Join-Path $Payload '*') $dir -Recurse -Force
+    try {
+        Unblock-File -LiteralPath $avrt -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath (Join-Path $dir 'Defilade-zh-CN') -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
+    } catch {}
     if ($keep) {
         $keep = $keep -replace '(?m)^original_pck=[^\r\n]*\r?\n?', ''
         if ($keep -notmatch '(?m)^\s*tutorial_overlays\s*=') {

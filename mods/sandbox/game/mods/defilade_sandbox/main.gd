@@ -19,6 +19,7 @@ var _size: OptionButton
 var _preset: OptionButton
 var _armies: Array[OptionButton] = []
 var _seed: SpinBox
+var _china_applied := false
 var _watch: CheckBox
 var _pause_button: Button
 var _tray_button: Button
@@ -59,6 +60,10 @@ func _process(_delta: float) -> void:
 		_sync_active(false)
 		return
 	var menu := game.get("tester_menu") as CanvasLayer
+	if _china_applied and not _building and is_instance_valid(menu) and _offline():
+		var china := get_tree().root.find_child("Mod*_china_armor_preview",false,false)
+		if is_instance_valid(china): china.call("set_china_teams",PackedByteArray(),-1)
+		_china_applied = false
 	if is_instance_valid(menu) and menu.get_instance_id() != _menu_id:
 		var home := menu.get("_main_page") as VBoxContainer
 		if is_instance_valid(home):
@@ -142,12 +147,21 @@ func _build_setup() -> void:
 	title.text = "战场沙盒"
 	title.add_theme_font_size_override("font_size", 23)
 	form.add_child(title)
-	_terrain = _choose(form, "地形", ["草地试验场", "冬季农田", "东线村庄", "城区巷战", "钢铁长廊 21:9"])
+	_terrain = _choose(form, "地形", ["草地试验场", "冬季农田", "东线村庄", "城区巷战", "钢铁长廊 21:9-自制", "双河-自制", "沙漠平原-自制", "雪地村落-自制"])
+	var cc := load((get_script() as Script).resource_path.get_base_dir().get_base_dir().path_join("defilade_lan/central_city.gd")) as Script
+	var tester := load("res://scripts/ui/tester_menu.gd") as Script
+	var map_ids: Dictionary = tester.get_script_constant_map().Map
+	var native_names := ["GRASS","FARMS","REALEAST","CITY"]
+	for i in range(native_names.size()-1,-1,-1):
+		if cc == null or not cc.call("stock_open",int(map_ids.get(native_names[i],-1))):
+			_terrain.remove_item(i)
+	_terrain.select(0)
+
 	_size = _choose(form, "地图大小", ["小", "中", "大"])
 	_size.select(1)
 	_preset = _choose(form, "起始编成", ["空场自由摆放", "步兵对抗", "步坦协同"])
-	_armies.append(_choose(form, "蓝方阵营", ["乌军", "俄军"]))
-	_armies.append(_choose(form, "红方阵营", ["乌军", "俄军"]))
+	_armies.append(_choose(form, "蓝方阵营", ["乌军", "俄军", "中国"]))
+	_armies.append(_choose(form, "红方阵营", ["乌军", "俄军", "中国"]))
 	_armies[1].select(1)
 	_seed = SpinBox.new()
 	_seed.min_value = 1
@@ -159,7 +173,16 @@ func _build_setup() -> void:
 	_watch = CheckBox.new()
 	_watch.text = "观战模式 · 双方由 AI 指挥"
 	form.add_child(_watch)
-	_terrain.item_selected.connect(func(index: int): _size.disabled = index == 3)
+	_terrain.item_selected.connect(func(index: int):
+		var terrain := _terrain.get_item_id(index)
+		_size.clear()
+		var sizes: Array[String] = ["小", "中", "大"]
+		if terrain >= 5:
+			sizes = ["大", "超大", "超级大"] if terrain == 5 else ["大", "超大"]
+		for caption: String in sizes:
+			_size.add_item(caption)
+		_size.disabled = terrain in [3, 4]
+		_size.select(sizes.size() - 1 if terrain == 4 else (0 if terrain >= 5 else 1)))
 	var hint := Label.new()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = "进入后可给双方摆放单位、工事和路线。蓝方默认可手动指挥，红方由 AI 指挥。"
@@ -228,7 +251,7 @@ func _choose(parent: VBoxContainer, caption: String, choices: Array) -> OptionBu
 	var select := OptionButton.new()
 	select.custom_minimum_size.x = 138
 	for name: String in choices:
-		select.add_item(name)
+		select.add_item(name,select.item_count)
 	_row(parent, caption).add_child(select)
 	return select
 
@@ -249,7 +272,7 @@ func _open_setup() -> void:
 func _setup_config() -> RefCounted:
 	var battle: RefCounted = _auto.new()
 	var factions: Dictionary = _faction.get_script_constant_map().Kind
-	var palette := [int(factions.BLUE), int(factions.RED)]
+	var palette := [int(factions.BLUE), int(factions.RED), int(factions.RED)]
 	for team in 2:
 		battle.call("set_faction", team, palette[_armies[team].selected])
 		if _preset.selected == 0:
@@ -260,24 +283,26 @@ func _setup_config() -> RefCounted:
 			for i in hulls.size():
 				army.call("set_hulls", i, 0)
 	var grounds: Dictionary = _ground.get_script_constant_map().Ground
-	var maps := [int(grounds.TOWNS), int(grounds.FARMS), int(grounds.REAL_EAST), int(grounds.CITY), int(grounds.CITY)]
+	var maps := [int(grounds.TOWNS), int(grounds.FARMS), int(grounds.REAL_EAST), int(grounds.CITY), int(grounds.CITY), int(grounds.GENERATED), int(grounds.GENERATED), int(grounds.GENERATED)]
 	# Native East Village sizes are smallest, small, medium, large, extra large.
-	var size := _size.selected + 1 if _terrain.selected == 2 else _size.selected
-	battle.call("set_ground", maps[_terrain.selected], size)
+	var size := _size.selected + 1 if _terrain.get_selected_id() == 2 else _size.selected
+	battle.call("set_ground", maps[_terrain.get_selected_id()], size)
 	var cfg: RefCounted = battle.call("config", _watch.button_pressed)
 	cfg.set("map_seed", int(_seed.value))
 	cfg.set("fog", false)
 	var cc := load((get_script() as Script).resource_path.get_base_dir().get_base_dir().path_join("defilade_lan/central_city.gd")) as Script
-	if _terrain.selected == 4:
+	if _terrain.get_selected_id() >= 5 and cc != null:
+		cc.call("configure_community", cfg, _terrain.get_selected_id() - 5, _size.selected)
+	elif _terrain.get_selected_id() == 4:
 		var constants := _cfg_type.get_script_constant_map()
 		if cc != null:
 			cfg.set("sandbox_ground", -1)
 			cfg.set("scale_index", 5)
-			cc.call("configure_corridor", cfg, _size.selected >= 2, int(constants.Layout.CITY), int(constants.Style.GRASS), 2)
+			cc.call("configure_corridor", cfg, true, int(constants.Layout.CITY), int(constants.Style.GRASS), 2)
 	else:
 		if cc != null and cc.has_method(&"reset_corridor"):
 			cc.call("reset_corridor")
-		if _terrain.selected == 0:
+		if _terrain.get_selected_id() == 0:
 			var constants := _cfg_type.get_script_constant_map()
 			cfg.set("sandbox_ground", -1)
 			cfg.set("layout", constants.Layout.COUNTRY)
@@ -285,9 +310,9 @@ func _setup_config() -> RefCounted:
 			cfg.set("scale_index", _size.selected + 3)
 			cfg.set("country_size", _size.selected)
 	# Map seeds must be supplied before configuring Eastern Village's generator.
-	if _terrain.selected == 2:
+	if _terrain.get_selected_id() == 2:
 		_ground.call("configure", cfg, maps[2], size)
-	cfg.set("sandbox_hold_mine", true)
+	cfg.set("sandbox_hold_mine", not _watch.button_pressed)
 	return cfg
 
 
@@ -306,6 +331,13 @@ func _launch() -> void:
 func _build(game: Node, initial: RefCounted) -> void:
 	_building = true
 	_sync_active(false)
+	var china := get_tree().root.find_child("Mod*_china_armor_preview",false,false)
+	if is_instance_valid(china):
+		var teams := PackedByteArray()
+		for team in 2:
+			if _armies[team].selected == 2: teams.append(team)
+		china.call("set_china_teams",teams,int(_faction.get_script_constant_map().Kind.RED))
+		_china_applied = not teams.is_empty()
 	var cfg: RefCounted = initial.call("duplicate_config")
 	cfg.set_meta(LAB, true)
 	await game.call("net_build_match", cfg)
@@ -445,6 +477,7 @@ func _restart(empty: bool) -> void:
 		cfg = _launch_cfg.call("duplicate_config")
 		var battle: RefCounted = _auto.new()
 		for team in 2:
+			battle.call("set_faction",team,_launch_cfg.get("factions")[team])
 			battle.call("clear", team)
 		cfg.set("sandbox_armies", battle.get("armies"))
 		_launch_cfg = cfg

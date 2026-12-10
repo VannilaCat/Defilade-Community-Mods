@@ -1,5 +1,7 @@
 extends RefCounted
 
+enum Preset { TWIN, DESERT_PLAIN, SNOW_VILLAGE }
+
 const LARGE := "DEFI_CENTRAL_CITY_L"
 const HUGE := "DEFI_CENTRAL_CITY_XL"
 const CORRIDOR_SEED_STD := 210901
@@ -14,8 +16,19 @@ static var _ground_tiles: Dictionary = {}
 static var _corridor_half_z := 0.0
 
 
+static func set_corridor_limits(half_z: float) -> void:
+	_corridor_half_z = half_z
+	# Arena generation invokes a mounted copy of this script before capture
+	# points are placed, so the two script resources need the same limits.
+	const MOUNTED_PATH := "res://scripts/world/defilade_central_city.gd"
+	if ResourceLoader.exists(MOUNTED_PATH):
+		var mounted := load(MOUNTED_PATH) as Script
+		if mounted != null:
+			mounted.set("_corridor_half_z", half_z)
+
+
 static func reset_corridor() -> void:
-	_corridor_half_z = 0.0
+	set_corridor_limits(0.0)
 	var arena_script := load("res://scripts/world/arena.gd") as Script
 	if arena_script != null:
 		arena_script.set("next_spawns", [])
@@ -28,6 +41,51 @@ static func configure(cfg: Object, expanded: bool, layout: int, grass: int) -> v
 	cfg.set("mapgen", HUGE if expanded else LARGE)
 	# Fixed seeds let every player rebuild the same streets and buildings.
 	cfg.set("map_seed", 246805 if expanded else 246803)
+
+
+# Fixed terrain code is sent by the stock multiplayer match descriptor.
+static func stock_open(id: int) -> bool:
+	var tester := load("res://scripts/ui/tester_menu.gd") as Script
+	if tester == null or id < 0:
+		return false
+	var defs := tester.get_script_constant_map()
+	if id >= defs.MAP_NAME.size() or tester.call("map_hidden",id):
+		return false
+	return not defs.DEMO_FRONT.call("map_locked",id,int(defs.Map.REALEAST)) and not defs.PLAYTEST_FRONT.call("map_locked",id,defs.PLAYTEST_OPEN_MAPS)
+
+
+static func community_code(preset: int, size: int) -> String:
+	var gen := load("res://scripts/world/map_gen.gd") as Script
+	var spec: RefCounted = gen.get_script_constant_map().Settings.new()
+	spec.cities = 0
+	if preset == Preset.TWIN:
+		spec.size = 2 if size == 2 else 1
+		spec.rivers = 2
+		spec.seed = 58252 if size == 0 else 58251
+		spec.towns = 4
+		spec.industrial = 1
+	else:
+		var desert := preset == Preset.DESERT_PLAIN
+		var expanded := size == 1
+		var biomes: Dictionary = gen.get_script_constant_map().Biome
+		spec.biome = biomes.DESERT if desert else biomes.WINTER
+		spec.size = 1 if expanded else 0
+		spec.seed = (71401 if desert else 71411) + int(expanded)
+		spec.rivers = 0
+		spec.high = 0 if desert else 1
+		spec.woods = 0 if desert else 2
+		spec.towns = 4 if expanded else 3
+	return spec.code()
+
+
+static func configure_community(cfg: Object, preset: int, size: int) -> void:
+	reset_corridor()
+	cfg.set("mapgen", community_code(preset, size))
+	var ground := load("res://scripts/modes/sandbox_ground.gd") as Script
+	ground.call("configure",cfg,int(ground.get_script_constant_map().Ground.GENERATED),0)
+	var gen := load("res://scripts/world/map_gen.gd") as Script
+	var spec: RefCounted = gen.get_script_constant_map().Settings.from_code(cfg.get("mapgen"))
+	cfg.set("map_seed", int(spec.get("seed")))
 
 
 static func is_corridor_cfg(cfg: Object) -> bool:
@@ -66,8 +124,9 @@ static func corridor_spawns(expanded: bool, teams: int) -> Array[Vector3]:
 	return out
 
 
-static func configure_corridor(cfg: Object, expanded: bool, layout: int, grass: int, teams: int = 2) -> void:
-	_corridor_half_z = CORRIDOR_HALF_Z_XL if expanded else CORRIDOR_HALF_Z_STD
+static func configure_corridor(cfg: Object, _expanded: bool, layout: int, grass: int, teams: int = 2) -> void:
+	var expanded := true
+	set_corridor_limits(CORRIDOR_HALF_Z_XL if expanded else CORRIDOR_HALF_Z_STD)
 	cfg.set("layout", layout)
 	cfg.set("style", grass)
 	cfg.set("mapgen", HUGE if expanded else LARGE)
@@ -261,6 +320,41 @@ static func sites(game: Node, clear: Callable) -> Array:
 		var std_labels: Array[int] = [0, 2, 4]
 		var label_idx: int = i if (not corridor or expanded) else std_labels[i]
 		result.append([best, char(65 + i), -1, -1, 0.0, 14.0, names_table[label_idx]])
+	return result
+
+
+static func compact_sites(game: Node, clear: Callable, generated: Array) -> Array:
+	if generated.size() >= 3 or game.cfg == null or game.cfg.teams != 2:
+		return generated
+	var code: String = game.cfg.mapgen
+	if code != community_code(Preset.DESERT_PLAIN, 0) and code != community_code(Preset.SNOW_VILLAGE, 0):
+		return generated
+	var arena: Node = game.arena
+	if arena.spawns.size() < 2:
+		return generated
+	var a: Vector3 = arena.spawns[0]
+	var b: Vector3 = arena.spawns[1]
+	a.y = 0.0
+	b.y = 0.0
+	var along := (b - a).normalized()
+	var across := Vector3(-along.z, 0.0, along.x)
+	var centre := along * (a + b).dot(along) * 0.5
+	var taken: Array[Vector3] = []
+	var result: Array = []
+	var suitable := func(g: Node, point: Vector3, placed: Array, strict: bool) -> bool:
+		if point.distance_to(a) < 105.0 or point.distance_to(b) < 105.0:
+			return false
+		for other: Vector3 in placed:
+			if point.distance_to(other) < 130.0:
+				return false
+		return bool(clear.call(g, point, placed, strict))
+	for i in 3:
+		var ideal := centre + across * (i - 1) * 190.0
+		var point := _open_site(game, suitable, taken, ideal, float(arena.half) - 34.0)
+		if not point.is_finite():
+			return generated
+		taken.append(point)
+		result.append([point, char(65 + i)])
 	return result
 
 

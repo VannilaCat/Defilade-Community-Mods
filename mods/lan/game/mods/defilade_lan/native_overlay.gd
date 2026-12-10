@@ -15,14 +15,27 @@ static func mount(folder: String, map_only: bool = false, city_only: bool = fals
 	var files := {}
 	for patch: Dictionary in manifest:
 		var relative: String = patch.file
-		if city_only != bool(patch.get("city", false)) or map_only != (relative == "scripts/world/east_towns.gdc"):
+		# The soldier floor-recovery patch must be applied before the unit script is loaded.
+		var early: bool = relative == "scripts/world/east_towns.gdc" or bool(patch.get("early", false))
+		if city_only != bool(patch.get("city", false)) or map_only != early:
 			continue
 		var path := "res://" + relative
-		if ResourceLoader.has_cached(path.get_basename() + ".gd") or FileAccess.get_sha256(path) != patch.sha256:
+		var digest := FileAccess.get_sha256(path)
+		var selected := patch
+		for variant: Dictionary in patch.get("variants", []):
+			if variant.sha256 == digest:
+				selected = variant
+				break
+		if ResourceLoader.has_cached(path.get_basename() + ".gd") or digest != selected.sha256:
 			push_warning("[联机大厅] 原版脚本与扩展不匹配：" + relative)
+			if bool(patch.get("optional", false)):
+				continue
 			return ""
-		var data := _patch(FileAccess.get_file_as_bytes(path), patch)
+		var data := _patch(FileAccess.get_file_as_bytes(path), selected)
 		if data.is_empty():
+			if bool(patch.get("optional", false)):
+				push_warning("[联机大厅] 可选修复未能应用：" + relative)
+				continue
 			return ""
 		files[relative] = data
 	if files.is_empty():

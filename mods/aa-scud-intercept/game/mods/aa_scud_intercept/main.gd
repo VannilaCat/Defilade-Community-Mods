@@ -10,15 +10,15 @@ const SUB_KILL := 2
 
 const SAM_RANGE := 360.0
 const SAM_CLIMB_RANGE := 300.0
-const SAM_HIT_CHANCE := 0.82
+const SAM_HIT_CHANCE := 0.50
 const SAM_LEAD_S := 2.9
-const SAM_MAX_SHOTS_PER_SCUD := 2
+const SAM_MAX_SHOTS_PER_SCUD := 1
 
 const FLAK_RANGE := 240.0
 const FLAK_CLIMB_RANGE := 210.0
-const FLAK_HIT_CHANCE := 0.55
+const FLAK_HIT_CHANCE := 0.35
 const FLAK_ROUNDS_COST := 24
-const FLAK_MAX_SHOTS_PER_SCUD := 2
+const FLAK_MAX_SHOTS_PER_SCUD := 1
 
 const DIVE_S := 2.3
 const TOAST_DURATION := 4.5
@@ -199,7 +199,7 @@ func _scan_scuds(game: Node) -> void:
 
 			# 2. 自行高炮（Gepard / 09式自行高炮）
 			elif aad_script == _flak_guns_script and int(state["flak"]) < FLAK_MAX_SHOTS_PER_SCUD:
-				if int(aad.get("rounds")) < 12:
+				if int(aad.get("rounds")) < FLAK_ROUNDS_COST:
 					continue
 				var can_climb_f: bool = climbing and s_t >= 1.5 and _flat_dist(vpos, climb_pos) <= FLAK_CLIMB_RANGE
 				var can_dive_f: bool = rem <= DIVE_S + 0.35 and _flat_dist(vpos, target_pos) <= FLAK_RANGE

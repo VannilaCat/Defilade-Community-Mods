@@ -2,9 +2,9 @@ extends Node
 
 const SETTINGS := "user://defilade_smooth_graphics.cfg"
 const HIGH := 4
-const TRAIL_PUFFS := 36
-const SPARKS := 20
-const PIXEL_BUDGET := 1650000.0
+const PERFORMANCE_BASE := 3
+const TRAIL_PUFFS := 24
+const SPARKS := 12
 const CORPSE_TOTAL_LIFE_S := 60.0
 const CORPSE_LINGER_S := 18.0
 const CORPSE_CHECK_INTERVAL := 0.5
@@ -90,6 +90,13 @@ var _crater_arena: Node
 var _crater_wrapper: FilteredCraterField
 var _corpse_t := 0.0
 var _client_dead_at := {}
+var _budget_timer := 0.0
+var _scene_id := 0
+var _sun_shadows := {}
+var _battle_arena_id := 0
+var _slow_since := 0
+var _large_battle_lod := false
+var _owns_render_scale := false
 
 
 func _ready() -> void:
@@ -116,7 +123,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var scene := get_tree().current_scene
-	if scene != _game:
+	var id := scene.get_instance_id() if is_instance_valid(scene) else 0
+	if id != _scene_id:
+		_scene_id = id
+		_budget_timer = 0.0
 		_restore_effects()
 		_client_dead_at.clear()
 		_corpse_t = 0.0
@@ -124,6 +134,12 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_game):
 		return
 
+	if _active:
+		_tick_corpse_cleanup(delta)
+	_budget_timer -= delta
+	if _budget_timer > 0.0:
+		return
+	_budget_timer = 0.25
 	for property in [&"tester_menu", &"pause_menu"]:
 		var menu := _game.get(property) as CanvasLayer
 		if is_instance_valid(menu):
@@ -132,7 +148,6 @@ func _process(delta: float) -> void:
 	if _active:
 		_apply_budget()
 		_apply_arena_optimizations()
-		_tick_corpse_cleanup(delta)
 
 
 func _bind_menu(menu: CanvasLayer) -> void:
@@ -204,8 +219,8 @@ func _refresh_label(menu: CanvasLayer) -> void:
 	var note := menu.get("_gfx_note") as Label
 	if not is_instance_valid(row) or not row.is_visible_in_tree() or not is_instance_valid(note):
 		return
-	var description := "保留地形和日照阴影，关闭车辙与中小弹坑，1 分钟自动清理尸体" if _chinese else \
-		"Full terrain and sun shadows, no vehicle ruts or small/medium craters, 1-min corpse cleanup"
+	var description := "原生分辨率，保留远景轮廓，精简阴影和装饰特效" if _chinese else \
+		"Native 3D resolution and crisp distant silhouettes, with reduced shadows and cosmetic effects."
 	var label := "优化流畅-高" if _chinese else "Performance - High"
 	var value := row.get_meta(&"value", null) as Label
 	if is_instance_valid(value) and value.text != label:
@@ -351,11 +366,41 @@ func _tick_corpse_cleanup(delta: float) -> void:
 			_client_dead_at.erase(iid)
 
 
+func _performance_base() -> int:
+	var arena: Node = _game.get("arena")
+	var id := arena.get_instance_id() if is_instance_valid(arena) else 0
+	if id != _battle_arena_id:
+		_battle_arena_id = id
+		_slow_since = 0
+		_large_battle_lod = false
+	if not _large_battle_lod:
+		if id == 0 or get_tree().paused or bool(_game.get("_menu_backdrop")) or float(_game.get("_round_t")) < 4.0:
+			_slow_since = 0
+		elif Engine.get_frames_per_second() >= 32.0 or (_game.get("soldiers").size() < 140 and _game.get("vehicles").size() < 40):
+			_slow_since = 0
+		elif _slow_since == 0:
+			_slow_since = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - _slow_since >= 2500:
+			_large_battle_lod = true
+	var base := PERFORMANCE_BASE
+	if _large_battle_lod:
+		base = 1 if _game.get("soldiers").size() >= 300 else 2
+	return mini(base, _base_preset())
+
+
 func _apply_budget() -> void:
 	var quality: RefCounted = _game.get("quality")
 	if quality == null:
 		return
-	var base := _base_preset()
+	# The native adaptive scaler can otherwise resize the target between budget updates.
+	# Use the engine's own runtime override without changing the saved full-resolution setting.
+	if float(_game.get("_rscale_force")) <= 0.0:
+		_game.set("_rscale_force",1.0)
+		_owns_render_scale = true
+	var sun := _game.get("_sun") as DirectionalLight3D
+	if is_instance_valid(sun) and not _sun_shadows.has(sun):
+		_sun_shadows[sun] = sun.shadow_enabled
+	var base := _performance_base()
 	if int(quality.get("preset")) != base:
 		_game.call(&"set_graphics", base)
 		for property in [&"tester_menu", &"pause_menu"]:
@@ -373,6 +418,14 @@ func _apply_budget() -> void:
 		_flash_shadow_original = bool(_game.get("_no_flash_shadow"))
 		_flash_shadow_overridden = true
 	_game.set("_no_flash_shadow", true)
+	# The game already adjusts the sun's shadow distance for the camera zoom.
+	# Keep its primary shadow active across the entire battlefield zoom range.
+	if is_instance_valid(sun):
+		var want := not bool(_game.get("_menu_backdrop")) and not bool(_game.get("_no_sun_shadow"))
+		if sun.shadow_enabled != want:
+			sun.shadow_enabled = want
+	for light in _game.get("_sun_shares"):
+		_disable_sun_shadow(light as DirectionalLight3D)
 	var preset := _game.get("_explosion_preset") as Resource
 	if preset != _explosion_preset:
 		_restore_explosion_settings()
@@ -388,18 +441,34 @@ func _apply_budget() -> void:
 	if viewport.msaa_3d != Viewport.MSAA_DISABLED:
 		viewport.msaa_3d = Viewport.MSAA_DISABLED
 		quality.call(&"_tell_engine_samples", Viewport.MSAA_DISABLED)
-	if not _quality_script.call(&"is_compat"):
-		var size := viewport.get_visible_rect().size
-		var scale := clampf(sqrt(PIXEL_BUDGET / maxf(size.x * size.y, 1.0)), 0.25, 1.0)
-		if viewport.scaling_3d_scale > scale:
-			viewport.scaling_3d_scale = scale
-		if viewport.screen_space_aa != Viewport.SCREEN_SPACE_AA_FXAA:
-			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
-		if viewport.use_taa:
-			viewport.use_taa = false
+	if _owns_render_scale and (not is_equal_approx(viewport.scaling_3d_scale, 1.0) or viewport.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR):
+		quality.call("apply_render_scale",viewport,1.0,1.0)
+	if viewport.screen_space_aa != Viewport.SCREEN_SPACE_AA_DISABLED:
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	if viewport.use_taa:
+		viewport.use_taa = false
+
+
+func _disable_sun_shadow(light: DirectionalLight3D) -> void:
+	if is_instance_valid(light) and light.shadow_enabled:
+		_sun_shadows[light] = true
+		light.shadow_enabled = false
 
 
 func _restore_effects() -> void:
+	if _owns_render_scale and is_instance_valid(_game) and is_equal_approx(float(_game.get("_rscale_force")),1.0):
+		_game.set("_rscale_force",0.0)
+		var quality: RefCounted = _game.get("quality")
+		if _game.is_inside_tree() and quality != null:
+			quality.call("apply_render_scale",_game.get_viewport(),float(_game.get("_adapt_scale")))
+	_owns_render_scale = false
+	_battle_arena_id = 0
+	_slow_since = 0
+	_large_battle_lod = false
+	for light in _sun_shadows:
+		if is_instance_valid(light):
+			light.shadow_enabled = _sun_shadows[light]
+	_sun_shadows.clear()
 	_restore_explosion_settings()
 	_restore_arena_optimizations()
 	if not _active:

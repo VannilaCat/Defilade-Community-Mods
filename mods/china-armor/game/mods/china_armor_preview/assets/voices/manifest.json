@@ -1,0 +1,583 @@
+[
+  {
+    "role": "infantry",
+    "act": "select",
+    "idx": 1,
+    "relWav": "infantry/infantry_select_01.wav",
+    "cleanText": "洞幺在位。"
+  },
+  {
+    "role": "infantry",
+    "act": "select",
+    "idx": 2,
+    "relWav": "infantry/infantry_select_02.wav",
+    "cleanText": "一班收到。"
+  },
+  {
+    "role": "infantry",
+    "act": "select",
+    "idx": 3,
+    "relWav": "infantry/infantry_select_03.wav",
+    "cleanText": "步兵班就位。"
+  },
+  {
+    "role": "infantry",
+    "act": "select",
+    "idx": 4,
+    "relWav": "infantry/infantry_select_04.wav",
+    "cleanText": "一班待命。"
+  },
+  {
+    "role": "infantry",
+    "act": "select",
+    "idx": 5,
+    "relWav": "infantry/infantry_select_05.wav",
+    "cleanText": "收到，请讲。"
+  },
+  {
+    "role": "infantry",
+    "act": "move",
+    "idx": 1,
+    "relWav": "infantry/infantry_move_01.wav",
+    "cleanText": "掩护前进。"
+  },
+  {
+    "role": "infantry",
+    "act": "move",
+    "idx": 2,
+    "relWav": "infantry/infantry_move_02.wav",
+    "cleanText": "抢占阵地。"
+  },
+  {
+    "role": "infantry",
+    "act": "move",
+    "idx": 3,
+    "relWav": "infantry/infantry_move_03.wav",
+    "cleanText": "展开前进。"
+  },
+  {
+    "role": "infantry",
+    "act": "move",
+    "idx": 4,
+    "relWav": "infantry/infantry_move_04.wav",
+    "cleanText": "快速通过。"
+  },
+  {
+    "role": "infantry",
+    "act": "move",
+    "idx": 5,
+    "relWav": "infantry/infantry_move_05.wav",
+    "cleanText": "跟上，推进。"
+  },
+  {
+    "role": "infantry",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "infantry/infantry_attack_01.wav",
+    "cleanText": "集火射击！"
+  },
+  {
+    "role": "infantry",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "infantry/infantry_attack_02.wav",
+    "cleanText": "压制敌军！"
+  },
+  {
+    "role": "infantry",
+    "act": "attack",
+    "idx": 3,
+    "relWav": "infantry/infantry_attack_03.wav",
+    "cleanText": "自由开火！"
+  },
+  {
+    "role": "infantry",
+    "act": "attack",
+    "idx": 4,
+    "relWav": "infantry/infantry_attack_04.wav",
+    "cleanText": "火力压制！"
+  },
+  {
+    "role": "infantry",
+    "act": "attack",
+    "idx": 5,
+    "relWav": "infantry/infantry_attack_05.wav",
+    "cleanText": "发现敌军，开火！"
+  },
+  {
+    "role": "armour",
+    "act": "select",
+    "idx": 1,
+    "relWav": "armour/armour_select_01.wav",
+    "cleanText": "洞两收到。"
+  },
+  {
+    "role": "armour",
+    "act": "select",
+    "idx": 2,
+    "relWav": "armour/armour_select_02.wav",
+    "cleanText": "装甲就位。"
+  },
+  {
+    "role": "armour",
+    "act": "select",
+    "idx": 3,
+    "relWav": "armour/armour_select_03.wav",
+    "cleanText": "幺号车在位。"
+  },
+  {
+    "role": "armour",
+    "act": "select",
+    "idx": 4,
+    "relWav": "armour/armour_select_04.wav",
+    "cleanText": "车组待命。"
+  },
+  {
+    "role": "armour",
+    "act": "select",
+    "idx": 5,
+    "relWav": "armour/armour_select_05.wav",
+    "cleanText": "请下令。"
+  },
+  {
+    "role": "armour",
+    "act": "move",
+    "idx": 1,
+    "relWav": "armour/armour_move_01.wav",
+    "cleanText": "全速前进。"
+  },
+  {
+    "role": "armour",
+    "act": "move",
+    "idx": 2,
+    "relWav": "armour/armour_move_02.wav",
+    "cleanText": "保持队形。"
+  },
+  {
+    "role": "armour",
+    "act": "move",
+    "idx": 3,
+    "relWav": "armour/armour_move_03.wav",
+    "cleanText": "正面推进。"
+  },
+  {
+    "role": "armour",
+    "act": "move",
+    "idx": 4,
+    "relWav": "armour/armour_move_04.wav",
+    "cleanText": "占领阵位。"
+  },
+  {
+    "role": "armour",
+    "act": "move",
+    "idx": 5,
+    "relWav": "armour/armour_move_05.wav",
+    "cleanText": "收到，机动。"
+  },
+  {
+    "role": "armour",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "armour/armour_attack_01.wav",
+    "cleanText": "穿甲弹，放！"
+  },
+  {
+    "role": "armour",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "armour/armour_attack_02.wav",
+    "cleanText": "锁定，放！"
+  },
+  {
+    "role": "armour",
+    "act": "attack",
+    "idx": 3,
+    "relWav": "armour/armour_attack_03.wav",
+    "cleanText": "集火，放！"
+  },
+  {
+    "role": "armour",
+    "act": "attack",
+    "idx": 4,
+    "relWav": "armour/armour_attack_04.wav",
+    "cleanText": "装填完毕，放！"
+  },
+  {
+    "role": "armour",
+    "act": "attack",
+    "idx": 5,
+    "relWav": "armour/armour_attack_05.wav",
+    "cleanText": "稳定跟踪，放！"
+  },
+  {
+    "role": "artillery",
+    "act": "select",
+    "idx": 1,
+    "relWav": "artillery/artillery_select_01.wav",
+    "cleanText": "炮兵就绪。"
+  },
+  {
+    "role": "artillery",
+    "act": "select",
+    "idx": 2,
+    "relWav": "artillery/artillery_select_02.wav",
+    "cleanText": "火力待命。"
+  },
+  {
+    "role": "artillery",
+    "act": "select",
+    "idx": 3,
+    "relWav": "artillery/artillery_select_03.wav",
+    "cleanText": "洞五就位。"
+  },
+  {
+    "role": "artillery",
+    "act": "select",
+    "idx": 4,
+    "relWav": "artillery/artillery_select_04.wav",
+    "cleanText": "请报诸元。"
+  },
+  {
+    "role": "artillery",
+    "act": "move",
+    "idx": 1,
+    "relWav": "artillery/artillery_move_01.wav",
+    "cleanText": "撤收转移。"
+  },
+  {
+    "role": "artillery",
+    "act": "move",
+    "idx": 2,
+    "relWav": "artillery/artillery_move_02.wav",
+    "cleanText": "停射机动。"
+  },
+  {
+    "role": "artillery",
+    "act": "move",
+    "idx": 3,
+    "relWav": "artillery/artillery_move_03.wav",
+    "cleanText": "马上转移。"
+  },
+  {
+    "role": "artillery",
+    "act": "move",
+    "idx": 4,
+    "relWav": "artillery/artillery_move_04.wav",
+    "cleanText": "转移阵地。"
+  },
+  {
+    "role": "artillery",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "artillery/artillery_attack_01.wav",
+    "cleanText": "诸元装定，放！"
+  },
+  {
+    "role": "artillery",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "artillery/artillery_attack_02.wav",
+    "cleanText": "全连齐射，放！"
+  },
+  {
+    "role": "artillery",
+    "act": "attack",
+    "idx": 3,
+    "relWav": "artillery/artillery_attack_03.wav",
+    "cleanText": "火力覆盖！"
+  },
+  {
+    "role": "artillery",
+    "act": "attack",
+    "idx": 4,
+    "relWav": "artillery/artillery_attack_04.wav",
+    "cleanText": "火力急袭，放！"
+  },
+  {
+    "role": "artillery",
+    "act": "smoke",
+    "idx": 1,
+    "relWav": "artillery/artillery_smoke_01.wav",
+    "cleanText": "烟幕弹，放！"
+  },
+  {
+    "role": "artillery",
+    "act": "smoke",
+    "idx": 2,
+    "relWav": "artillery/artillery_smoke_02.wav",
+    "cleanText": "烟幕遮蔽，放！"
+  },
+  {
+    "role": "aa",
+    "act": "select",
+    "idx": 1,
+    "relWav": "aa/aa_select_01.wav",
+    "cleanText": "雷达开机。"
+  },
+  {
+    "role": "aa",
+    "act": "select",
+    "idx": 2,
+    "relWav": "aa/aa_select_02.wav",
+    "cleanText": "双三五就位。"
+  },
+  {
+    "role": "aa",
+    "act": "select",
+    "idx": 3,
+    "relWav": "aa/aa_select_03.wav",
+    "cleanText": "空域正常。"
+  },
+  {
+    "role": "aa",
+    "act": "move",
+    "idx": 1,
+    "relWav": "aa/aa_move_01.wav",
+    "cleanText": "撤收转移。"
+  },
+  {
+    "role": "aa",
+    "act": "move",
+    "idx": 2,
+    "relWav": "aa/aa_move_02.wav",
+    "cleanText": "前出掩护。"
+  },
+  {
+    "role": "aa",
+    "act": "move",
+    "idx": 3,
+    "relWav": "aa/aa_move_03.wav",
+    "cleanText": "转移阵地。"
+  },
+  {
+    "role": "aa",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "aa/aa_attack_01.wav",
+    "cleanText": "低空拦截！"
+  },
+  {
+    "role": "aa",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "aa/aa_attack_02.wav",
+    "cleanText": "敌机来袭，放！"
+  },
+  {
+    "role": "aa",
+    "act": "attack",
+    "idx": 3,
+    "relWav": "aa/aa_attack_03.wav",
+    "cleanText": "目标入界，拦截！"
+  },
+  {
+    "role": "heli",
+    "act": "select",
+    "idx": 1,
+    "relWav": "heli/heli_select_01.wav",
+    "cleanText": "洞三在空。"
+  },
+  {
+    "role": "heli",
+    "act": "select",
+    "idx": 2,
+    "relWav": "heli/heli_select_02.wav",
+    "cleanText": "直幺零待命。"
+  },
+  {
+    "role": "heli",
+    "act": "select",
+    "idx": 3,
+    "relWav": "heli/heli_select_03.wav",
+    "cleanText": "等待目标。"
+  },
+  {
+    "role": "heli",
+    "act": "select",
+    "idx": 4,
+    "relWav": "heli/heli_select_04.wav",
+    "cleanText": "陆航请讲。"
+  },
+  {
+    "role": "heli",
+    "act": "move",
+    "idx": 1,
+    "relWav": "heli/heli_move_01.wav",
+    "cleanText": "超低空突防。"
+  },
+  {
+    "role": "heli",
+    "act": "move",
+    "idx": 2,
+    "relWav": "heli/heli_move_02.wav",
+    "cleanText": "低空机动。"
+  },
+  {
+    "role": "heli",
+    "act": "move",
+    "idx": 3,
+    "relWav": "heli/heli_move_03.wav",
+    "cleanText": "前往空域。"
+  },
+  {
+    "role": "heli",
+    "act": "move",
+    "idx": 4,
+    "relWav": "heli/heli_move_04.wav",
+    "cleanText": "抵近战区。"
+  },
+  {
+    "role": "heli",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "heli/heli_attack_01.wav",
+    "cleanText": "火箭弹，发射！"
+  },
+  {
+    "role": "heli",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "heli/heli_attack_02.wav",
+    "cleanText": "导弹发射！"
+  },
+  {
+    "role": "heli",
+    "act": "attack",
+    "idx": 3,
+    "relWav": "heli/heli_attack_03.wav",
+    "cleanText": "航炮扫射！"
+  },
+  {
+    "role": "heli",
+    "act": "attack",
+    "idx": 4,
+    "relWav": "heli/heli_attack_04.wav",
+    "cleanText": "火力突击！"
+  },
+  {
+    "role": "heli",
+    "act": "attack",
+    "idx": 5,
+    "relWav": "heli/heli_attack_05.wav",
+    "cleanText": "攻击敌装甲！"
+  },
+  {
+    "role": "heli_cold",
+    "act": "select",
+    "idx": 1,
+    "relWav": "heli_cold/heli_cold_select_01.wav",
+    "cleanText": "地面待命。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "select",
+    "idx": 2,
+    "relWav": "heli_cold/heli_cold_select_02.wav",
+    "cleanText": "洞三待命。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "select",
+    "idx": 3,
+    "relWav": "heli_cold/heli_cold_select_03.wav",
+    "cleanText": "值班就绪。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "move",
+    "idx": 1,
+    "relWav": "heli_cold/heli_cold_move_01.wav",
+    "cleanText": "开车起飞。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "move",
+    "idx": 2,
+    "relWav": "heli_cold/heli_cold_move_02.wav",
+    "cleanText": "立即升空。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "move",
+    "idx": 3,
+    "relWav": "heli_cold/heli_cold_move_03.wav",
+    "cleanText": "请求离地。"
+  },
+  {
+    "role": "heli_cold",
+    "act": "attack",
+    "idx": 1,
+    "relWav": "heli_cold/heli_cold_attack_01.wav",
+    "cleanText": "紧急升空打击！"
+  },
+  {
+    "role": "heli_cold",
+    "act": "attack",
+    "idx": 2,
+    "relWav": "heli_cold/heli_cold_attack_02.wav",
+    "cleanText": "起飞截击！"
+  },
+  {
+    "role": "shouts",
+    "act": "under_fire",
+    "idx": 1,
+    "relWav": "shouts/shouts_under_fire_01.wav",
+    "cleanText": "快隐蔽！"
+  },
+  {
+    "role": "shouts",
+    "act": "under_fire",
+    "idx": 2,
+    "relWav": "shouts/shouts_under_fire_02.wav",
+    "cleanText": "找掩体！"
+  },
+  {
+    "role": "shouts",
+    "act": "under_fire",
+    "idx": 3,
+    "relWav": "shouts/shouts_under_fire_03.wav",
+    "cleanText": "炮击，隐蔽！"
+  },
+  {
+    "role": "shouts",
+    "act": "spot_armour",
+    "idx": 1,
+    "relWav": "shouts/shouts_spot_armour_01.wav",
+    "cleanText": "敌坦克！"
+  },
+  {
+    "role": "shouts",
+    "act": "spot_armour",
+    "idx": 2,
+    "relWav": "shouts/shouts_spot_armour_02.wav",
+    "cleanText": "发现敌装甲车！"
+  },
+  {
+    "role": "shouts",
+    "act": "kill",
+    "idx": 1,
+    "relWav": "shouts/shouts_kill_01.wav",
+    "cleanText": "目标摧毁！"
+  },
+  {
+    "role": "shouts",
+    "act": "kill",
+    "idx": 2,
+    "relWav": "shouts/shouts_kill_02.wav",
+    "cleanText": "打中了！"
+  },
+  {
+    "role": "shouts",
+    "act": "casualty",
+    "idx": 1,
+    "relWav": "shouts/shouts_casualty_01.wav",
+    "cleanText": "有人负伤！"
+  },
+  {
+    "role": "shouts",
+    "act": "casualty",
+    "idx": 2,
+    "relWav": "shouts/shouts_casualty_02.wav",
+    "cleanText": "快叫卫生员！"
+  }
+]

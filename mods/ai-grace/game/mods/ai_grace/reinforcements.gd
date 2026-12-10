@@ -1,12 +1,21 @@
 extends RefCounted
 
-const INFANTRY_NAMES := {
-	"RIFLEMAN": "步枪兵", "LMG": "机枪手", "MARKSMAN": "精确射手", "MEDIC": "医疗兵",
-	"SUPPORT": "支援兵", "ROCKET": "火箭筒兵", "DRONE": "无人机操作员",
-	"MORTAR": "迫击炮组", "MORTAR_AMMO": "迫击炮弹药手", "MEDEVAC": "医疗后送兵",
-	"ENGINEER": "工兵", "CREW": "载具乘员", "PORTER": "搬运兵", "MANPADS": "便携防空导弹兵",
-	"ATGM": "反坦克导弹组", "ATGM_AMMO": "反坦克导弹副射手", "SNIPER": "狙击手", "SPOTTER": "观察员",
-}
+# 整编步兵小队列表（对齐原版兵营 SquadCards 编成，点一次直接出一整支小队）
+const SQUAD_PRESETS := [
+	[0, "步兵班（整编小队）"],
+	[1, "机枪组（整编小队）"],
+	[2, "反坦克组（整编小队）"],
+	[3, "侦察组（整编小队）"],
+	[4, "工兵组（整编小队）"],
+	[5, "便携防空小组（整编小队）"],
+	[6, "迫击炮组（整编小队）"],
+	[7, "双人狙击组（整编小队）"],
+	[8, "反坦克导弹组（整编小队）"],
+	[9, "支援班（整编小队）"],
+	[10, "特种部队（整编小队）"],
+	[100, "医疗后送小组（2人）"],
+	[101, "无人机操作组（2人）"],
+]
 const VEHICLE_NAMES := {
 	"TANK": "当前阵营的默认坦克", "APC": "M113 多用途装甲车", "TRUCK": "补给卡车",
 	"GRAD": "冰雹系火箭炮", "TECHNICAL": "武装皮卡", "ARTILLERY": "榴弹炮",
@@ -19,9 +28,11 @@ const VEHICLE_NAMES := {
 	"UGV": "地面无人车", "SCUD": "飞毛腿导弹车", "T72": "T-72 坦克", "BM13": "BM-13 喀秋莎",
 }
 const SPAWN_ATTEMPTS := 24
+const SkirmishTools := preload("skirmish_tools.gd")
 
 var _vehicle: Script
 var _soldier: Script
+var _squad_cards: Script
 var _facility: Script
 var _supply: Script
 var _faction: Script
@@ -37,6 +48,7 @@ var _spawn_index := 0
 func load_for_build() -> bool:
 	_vehicle = load("res://scripts/vehicles/vehicle.gd") as Script
 	_soldier = load("res://scripts/units/soldier_class.gd") as Script
+	_squad_cards = load("res://scripts/logistics/squad_cards.gd") as Script
 	_facility = load("res://scripts/logistics/facility.gd") as Script
 	_supply = load("res://scripts/logistics/supply_net.gd") as Script
 	_faction = load("res://scripts/core/faction.gd") as Script
@@ -56,19 +68,60 @@ func load_for_build() -> bool:
 
 
 func fill_picker(picker: OptionButton, vehicles: bool) -> void:
-	var names := VEHICLE_NAMES if vehicles else INFANTRY_NAMES
-	var kinds := _vehicle_kinds if vehicles else _infantry_kinds
-	for key: String in names:
-		if kinds.has(key):
-			var missing := vehicles and key == "TECHNICAL" and not _pickup_available
-			picker.add_item(names[key] + ("（Demo 缺模型）" if missing else ""), int(kinds[key]))
-			if missing:
-				picker.set_item_disabled(picker.item_count - 1, true)
+	if vehicles:
+		_refresh_vehicles(picker)
+		picker.get_popup().about_to_popup.connect(_refresh_vehicles.bind(picker))
+		return
+	for entry: Array in SQUAD_PRESETS:
+		var cid := int(entry[0])
+		var label := str(entry[1])
+		if cid < 100 and _squad_cards != null and _squad_cards.has_method(&"men_of"):
+			var cnt := int(_squad_cards.call(&"men_of", cid))
+			if cnt > 0:
+				label = "%s · %d人" % [label, cnt]
+		picker.add_item(label, cid)
 
+
+func _refresh_vehicles(picker: OptionButton) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game := tree.current_scene
+	var team := -1
+	if game != null and game.has_method("net_build_match"):
+		team = _summon_seat(game, bool(picker.get_meta(&"trainer_enemy", false))).x
+	var chinese: bool = team >= 0 and team in Engine.get_meta("community_china_teams",PackedByteArray())
+	var mapped: Dictionary = Engine.get_meta("community_china_kinds",{})
+	var russian := team >= 0 and int(game.call("faction_of", team)) == int(_faction.get_script_constant_map().Kind.RED) and not chinese
+	var selected_id := picker.get_selected_id()
+	if not picker.has_meta("china_roster") or picker.get_meta("china_roster") != chinese or picker.get_meta("bmpt_roster", false) != russian:
+		picker.clear()
+		for key: String in VEHICLE_NAMES:
+			if not _vehicle_kinds.has(key): continue
+			var id := int(_vehicle_kinds[key])
+			if chinese and mapped.has(id): continue
+			var missing := key == "TECHNICAL" and not _pickup_available
+			picker.add_item(("BMPT Terminator" if key == "BRADLEY" and russian else str(VEHICLE_NAMES[key])) + ("（Demo 缺模型）" if missing else ""), id)
+			if missing: picker.set_item_disabled(picker.item_count - 1, true)
+		picker.add_item("M142 海马斯",12871)
+		picker.add_item("D-30 牵引榴弹炮",12873)
+		picker.add_item("铠甲-S1 弹炮防空车",12872)
+		picker.set_meta("china_roster",chinese)
+		picker.set_meta("bmpt_roster",russian)
+	if Engine.has_meta("community_china_trainer"):
+		Engine.get_meta("community_china_trainer").call("add_trainer_models",picker)
+	if selected_id >= 0 and picker.get_item_index(selected_id) >= 0:
+		picker.select(picker.get_item_index(selected_id))
+
+
+func set_picker_side(picker: OptionButton, enemy: bool) -> void:
+	picker.set_meta(&"trainer_enemy", enemy)
+	_refresh_vehicles(picker)
 
 func advance_production(game: Node) -> void:
-	var team := int(game.get("player_team"))
-	var force := int(game.get("player_force"))
+	var seat := SkirmishTools.player_seat(game)
+	if seat.x < 0:
+		return
+	var team := seat.x
+	var force := seat.y
 	var supply: Node = game.get("supply")
 	var split := bool(supply.call(&"split", team))
 	for facility: Node in supply.get("facilities"):
@@ -79,45 +132,89 @@ func advance_production(game: Node) -> void:
 		if queue.is_empty() or not facility.call(&"supplied"):
 			continue
 		var owners: PackedInt32Array = facility.get("queue_force")
-		if split and not owners.is_empty() and owners[0] >= 0 and owners[0] != force:
+		var buyer := owners[0] if not owners.is_empty() and owners[0] >= 0 else int(facility.get("force"))
+		if split and buyer != force:
 			continue
-		# Only move the timer. The native tick owns payment, dequeue, factory doors and rally orders.
 		facility.set("_cycle_t", float(facility.call(&"cycle_time")))
 	var calls: Array = supply.get("_calls").get(team, [])
 	if not calls.is_empty():
 		var head: Dictionary = calls[0]
 		var buyer := int(head.get("force", -1))
-		if not split or buyer < 0 or buyer == force:
+		if not split or buyer == force:
 			head["t"] = maxf(float(head["t"]), float(_supply.call(&"call_lead")))
 
 
-func summon(game: Node, vehicle: bool, kind: int) -> String:
+func _summon_seat(game: Node, enemy: bool) -> Vector2i:
+	var local := SkirmishTools.player_seat(game)
+	if not enemy or local.x < 0:
+		return local
+	var supply: Node = game.get("supply")
+	if supply == null:
+		return Vector2i(-1, -1)
+	var home: Vector3 = game.call("_home", local.x)
+	var nearest := INF
+	var result := Vector2i(-1, -1)
+	for base: Node3D in supply.get("fobs"):
+		if not is_instance_valid(base) or int(base.get("team")) == local.x or not base.get("built") \
+				or float(base.get("hp")) <= 0.0 or base.get("post"):
+			continue
+		var distance := base.global_position.distance_squared_to(home)
+		if distance < nearest:
+			nearest = distance
+			result = Vector2i(int(base.get("team")), maxi(0, int(base.get("force"))))
+	return result
+
+
+func summon(game: Node, vehicle: bool, kind: int, enemy: bool = false) -> String:
 	if game.get("map") == null or game.get("arena") == null:
 		return "地图仍在加载"
-	var team := int(game.get("player_team"))
-	if team < 0 or not game.call(&"human_team", team):
-		return "当前没有可控制的队伍"
+	var seat := _summon_seat(game, enemy)
+	if seat.x < 0:
+		return "找不到可召唤的敌军基地" if enemy else "当前没有可控制的队伍"
+	var team := seat.x
+	var supply: Node = game.get("supply")
+	if vehicle and kind == _vehicle_kinds.get("BRADLEY", -1) \
+			and int(game.call("faction_of", team)) == int(_faction.get_script_constant_map().Kind.RED) \
+			and not team in Engine.get_meta("community_china_teams", PackedByteArray()) \
+			and not supply.call(&"researched", team, seat.y):
+		return "BMPT 需要先建成研究所"
 	if vehicle and kind == _vehicle_kinds.get("TECHNICAL", -1) and not _pickup_available:
 		return "当前 Demo 缺少武装皮卡模型"
-	if not vehicle and kind == _infantry_kinds.get("DRONE", -1) and not game.get("cfg").get("drones"):
-		return "本局关闭了无人机，无法召唤无人机操作员"
-	var point := _spawn_point(game, team, vehicle)
+	if not vehicle and kind == 101 and not game.get("cfg").get("drones"):
+		return "本局关闭了无人机，无法召唤无人机操作组"
+	var point := _spawn_point(game, seat, vehicle)
 	if not point.is_finite():
 		return "出生区附近没有空位"
 	var old_force := int(_supply.get("ordering_force"))
-	_supply.set("ordering_force", int(game.get("player_force")))
+	_supply.set("ordering_force", seat.y)
 	var unit: Node
 	if vehicle:
-		unit = _spawn_vehicle(game, team, kind, point)
+		unit = _spawn_vehicle(game, team, kind, point, seat.y, not enemy)
 	else:
-		unit = _spawn_infantry(game, team, kind, point)
+		unit = _spawn_infantry_squad(game, team, kind, point, seat.y, not enemy)
 	_supply.set("ordering_force", old_force)
 	return "" if is_instance_valid(unit) else "单位未能生成"
 
 
-func _spawn_point(game: Node, team: int, vehicle: bool) -> Vector3:
-	var home: Vector3 = game.call(&"_home", team)
-	var inward: Vector3 = game.call(&"inward_of", team)
+func _spawn_point(game: Node, seat: Vector2i, vehicle: bool) -> Vector3:
+	var home: Vector3 = game.call(&"_home", seat.x)
+	var supply: Node = game.get("supply")
+	if supply.call(&"split", seat.x):
+		var base_distance := INF
+		var own_home := Vector3.INF
+		for base: Node3D in supply.get("fobs"):
+			if not is_instance_valid(base) or base.get("team") != seat.x or base.get("force") != seat.y \
+					or base.get("post") or not base.get("built") or float(base.get("hp")) <= 0.0:
+				continue
+			var distance := home.distance_squared_to(base.global_position)
+			if distance < base_distance:
+				base_distance = distance
+				own_home = base.global_position
+		if own_home.is_finite():
+			home = own_home
+		else:
+			return Vector3.INF
+	var inward: Vector3 = game.call(&"inward_of", seat.x)
 	var half := float(game.get("arena").get("half")) - 8.0
 	var vehicles: Array = game.get("vehicles")
 	var taken: Array[Vector3] = []
@@ -145,18 +242,38 @@ func _spawn_point(game: Node, team: int, vehicle: bool) -> Vector3:
 	return Vector3.INF
 
 
-func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3) -> Node:
+func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3, force: int = -1, controlled: bool = true) -> Node:
+	var support := kind in [12871,12872,12873]
+	var support_id := kind
+	if support:
+		kind = int(_vehicle_kinds.GRAD if kind == 12871 else (_vehicle_kinds.ARTILLERY if kind == 12873 else _vehicle_kinds.SAM))
+	elif kind >= 10000:
+		if not Engine.has_meta("community_china_trainer"):
+			return null
+		return Engine.get_meta("community_china_trainer").call("spawn_trainer_model",team,kind,
+			func(chassis: int) -> Node: return _spawn_vehicle(game,team,chassis,point,force,controlled))
 	var roles: Array = _vehicle.get_script_constant_map().ROLE
+	if kind < 0 or kind >= roles.size():
+		return null
 	if roles[kind] == _vehicle_kinds.HIND:
-		return game.call(&"spawn_helicopter", team, point, Vector3.INF, kind)
+		var aircraft := game.call(&"spawn_helicopter", team, point, Vector3.INF, kind) as Node
+		if is_instance_valid(aircraft) and force >= 0:
+			aircraft.set("force", force)
+		if is_instance_valid(aircraft):
+			aircraft.set("player", controlled)
+		return aircraft
 	if kind == _vehicle_kinds.TANK:
 		kind = int(_vehicle.call(&"tank_of", kind, team))
 	var vehicles: Array = game.get("vehicles")
-	var hull := _vehicle.new() as Node3D
+	var hull: Node3D
+	if support:
+		hull = Engine.get_meta("community_china_trainer").call("_support_hull",support_id)
+	elif (kind == int(_vehicle_kinds.GRAD) and int(game.call("faction_of",team)) == 0 or kind == int(_vehicle_kinds.LEOPARD) and int(game.call("faction_of",team)) == 1) and not team in Engine.get_meta("community_china_teams",PackedByteArray()):
+		hull = _vehicle.new()
+	else:
+		hull = (Engine.get_meta("community_vehicle_factory").call(team, kind) if Engine.has_meta("community_vehicle_factory") else _vehicle.new()) as Node3D
 	hull.name = "TrainerVehicle_%d" % vehicles.size()
 	game.add_child(hull)
-	# Vehicle.setup normally replaces some chassis with the faction's production variant.
-	# Hide just this team's entry during synchronous setup, then restore the original array.
 	var faction_id := int(game.call(&"faction_of", team))
 	var artillery_roles: Array = _faction.get_script_constant_map().ARTY_ROLES
 	var game_script := game.get_script() as Script
@@ -164,18 +281,19 @@ func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3) -> Node:
 	var substituted := int(_faction.call(&"hull_for", faction_id, kind)) != kind
 	var remapped := substituted and (bool(_vehicle.call(&"utility_kind", kind)) \
 		or kind in [_vehicle_kinds.STRYKER, _vehicle_kinds.BTR] or artillery_roles.has(kind))
-	if remapped:
+	if remapped and not support and hull.get("china_type") == null:
 		game_script.set("factions", arsenal.slice(0, team))
-	# Use the legacy pickup only if this build includes it.
 	var legacy_pickup: bool = kind == _vehicle_kinds.TECHNICAL and _legacy_pickup and bool(_zu.get("enabled"))
 	if legacy_pickup:
 		_zu.set("enabled", false)
 	hull.call(&"setup", game, kind, team, point, game.call(&"inward_of", team))
 	if legacy_pickup:
 		_zu.set("enabled", true)
-	if remapped:
+	if remapped and not support and hull.get("china_type") == null:
 		game_script.set("factions", arsenal)
-	hull.set("player", true)
+	if force >= 0:
+		hull.set("force", force)
+	hull.set("player", controlled)
 	vehicles.append(hull)
 	if hull.call(&"is_jeep"):
 		var jeep: Script = _vehicle.get_script_constant_map().JEEP
@@ -183,22 +301,52 @@ func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3) -> Node:
 	return hull
 
 
-func _spawn_infantry(game: Node, team: int, kind: int, point: Vector3) -> Node:
-	var kinds: Array = [kind]
-	if kind == _infantry_kinds.MORTAR:
-		kinds.append(_infantry_kinds.MORTAR_AMMO)
-	elif kind == _infantry_kinds.ATGM:
-		kinds.append(_infantry_kinds.ATGM_AMMO)
+func _squad_roster(preset_id: int) -> Array[int]:
+	var roster: Array[int] = []
+	if preset_id < 100 and _squad_cards != null and _squad_cards.has_method(&"book_men"):
+		var raw: PackedInt32Array = _squad_cards.call(&"book_men", preset_id)
+		for k in raw:
+			roster.append(int(k))
+		if not roster.is_empty():
+			return roster
+	if preset_id == 100:
+		var mv := int(_infantry_kinds.get("MEDEVAC", _infantry_kinds.get("MEDIC", 0)))
+		return [mv, mv]
+	if preset_id == 101:
+		var dr := int(_infantry_kinds.get("DRONE", 0))
+		return [dr, dr]
+	var r := int(_infantry_kinds.get("RIFLEMAN", 0))
+	return [r, r, r, r]
+
+
+func _spawn_infantry_squad(game: Node, team: int, preset_id: int, point: Vector3, force: int = -1, controlled: bool = true) -> Node:
+	var kinds := _squad_roster(preset_id)
 	var index: int = game.get("squads").size()
 	var state: Dictionary = game.call(&"_spawn_squad_begin", team, index, point, kinds)
 	var squad: Node = state.sq
-	squad.set("player", true)
+	squad.set("player", controlled)
 	squad.set("objective", point)
 	var inward: Vector3 = game.call(&"inward_of", team)
+	var right: Vector3 = inward.cross(Vector3.UP).normalized()
+	if right.length_squared() < 0.1:
+		right = Vector3.RIGHT
+	var cols := mini(4, maxi(1, kinds.size()))
 	for i in kinds.size():
-		var body: Node = game.call(&"_make_soldier", team, "TrainerInfantry_%d_%d" % [index, i],
-			point + inward.cross(Vector3.UP) * float(i) * 1.6, inward, _soldier.call(&"make", kinds[i]), i == 0)
+		var col := i % cols
+		var row := i / cols
+		var offset := right * (float(col) - float(cols - 1) * 0.5) * 1.5 - inward * float(row) * 1.5
+		var pos: Vector3 = game.call(&"_free_spot", point + offset)
+		if not pos.is_finite():
+			pos = point + offset
+		var body: Node = game.call(&"_make_soldier", team, "TrainerSquad_%d_%d" % [index, i],
+			pos, inward, _soldier.call(&"make", kinds[i]), i == 0)
+		if force >= 0:
+			body.set("force", force)
 		var brain: Node = game.call(&"_attach_brain", body, squad)
 		if i == 0:
 			squad.set("leader", brain)
-	return game.call(&"_spawn_squad_end", state)
+	var done: Node = game.call(&"_spawn_squad_end", state)
+	if is_instance_valid(done) and preset_id < 100 and _squad_cards != null and _squad_cards.has_method(&"made"):
+		var tool_id := int(_squad_cards.call(&"tool_of", preset_id))
+		_squad_cards.call(&"made", game, done, tool_id, point, point)
+	return done

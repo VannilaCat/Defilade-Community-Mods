@@ -8,20 +8,34 @@ const DELIVERY_LIMIT := &"defilade_delivery_limit"
 const SEAT_COUNT := &"defilade_lobby_seat_count"
 const LobbyState := preload("lobby_state.gd")
 const CentralCity := preload("central_city.gd")
+const LIGHT_TRANSPORTS := [Vehicle.Kind.JEEP, Vehicle.Kind.MAXXPRO, Vehicle.Kind.KOZAK]
+const LIGHT_TRANSPORT_CUTOFF := 480.0
 const COUNTDOWN_PACKET := 125
+const PRIORITY_PACKET := 111
 const SMOKE_PACKET := 124
 const PACKET_VERSION := 1
 const FIRE_CAP := &"defilade_fire_cap"
 const SCOUT_VARIANT := 9973
 const SMOKE_MISSION := &"defilade_smoke_mission"
+const SMOKE_LEFT := &"defilade_smoke_left"
 const SMOKE_IMPACT := &"defilade_smoke_impact"
-const HOME_HEALTH_MULTIPLIER := 10.0
+var _home_health_multiplier := 10.0
+var _trainer_enabled := false
+var _cadence_enabled := false
+var _clock_script: Script
+var _clock_quality: Object
+var _old_clock := Vector4i.ZERO
+const TRAINER_REQUEST := preload("join_state.gd").TRAINER_REQUEST
+var _trainer_cooldown := {}
 const INFANTRY_CARDS := [0, 1, 0, 2, 4, 0, 6, 8]
 const SQUAD_TARGET := 8
-const ARMOUR_TARGET := 5
+const ARMOUR_TARGET := 7
 const AI_COMMIT_MS := 9500
-const ARTY_COOLDOWN_MS := 18000
+const ARTY_COOLDOWN_MS := 12000
 
+var _operations := preload("commander_seats.gd").new()
+var _opening := preload("allied_opening.gd").new()
+var _join_state := preload("join_state.gd").new()
 var _session: Node
 var _owner := false
 var _offer: Callable
@@ -42,19 +56,37 @@ var _smoke_script: Script
 var _grad_round: Script
 var _heavy_round: Script
 var _vehicle: Script
+var _player_colour: Script
+var _radar_tinted_id := 0
+var _radar_timer := 0.0
+var _radar: Node
+var _radar_interval := 0.125
+var _radar_colours: Array[Color] = []
 var _kinds: Dictionary
 var _fire_caps := PackedInt32Array()
 var _scout_enabled := false
 var _scout_world := 0
+var _wave_settings := PackedInt32Array()
+var _waves := {}
+var _wave_number := 0
+var _notice_until := 0
+var _fieldworks := {}
+
 var _allied_ai := 1
 var _seat_ai_prefs := {}
 var _commander: Node
 var _restore_processing := false
 var _squads := {}
 var _next_ai_update := 0
+var _pending_ai_seats: Array[Vector2i] = []
+var _team_coverage := {}
+var _team_contacts := {}
 var _barracks := -1
 var _factory := -1
+var _medical := -1
 var _research := -1
+var _reverse_script: Script
+var _reverse_mode := 0
 var _tank := -1
 var _carrier := -1
 var _sam := -1
@@ -68,6 +100,7 @@ var _unit_commit := {}
 var _arty_next := {}
 var _vehicle_cycle := {}
 var _expand_next := {}
+var _post_next := {}
 var _start_base: Script
 var _three_sides: Script
 var _show_countdown := true
@@ -79,10 +112,13 @@ var _seat_count_supply: Node
 var _supply_script: Script
 var _base_spacing_percent := LobbyState.BASE_SPACING_DEFAULT
 var _supply_limit := LobbyState.SUPPLY_LIMIT_DEFAULT
+var _side_income := Vector2.ONE
 var _delivery_history := {}
 
 
 func _ready() -> void:
+	Engine.set_meta(&"community_ai_transport_allowed", _ai_transport_allowed)
+	Engine.set_meta(&"community_ai_production_allowed", _ai_production_allowed)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_physics_process(false)
 	var layer := CanvasLayer.new()
@@ -127,6 +163,9 @@ func _ready() -> void:
 	var kinds: Dictionary = facilities.get_script_constant_map().get("Kind", {})
 	_barracks = int(kinds.get("BARRACKS", -1))
 	_factory = int(kinds.get("FACTORY", -1))
+	_medical = int(kinds.get("MEDIC_TENT", -1))
+	_reverse_script = load("res://scripts/vehicles/way_back.gd") as Script
+	_reverse_mode = int(_reverse_script.get_script_constant_map().Mode.STRAIGHT)
 	_research = int(kinds.get("RESEARCH", -1))
 	_vehicle = load("res://scripts/vehicles/vehicle.gd") as Script
 	kinds = _vehicle.get_script_constant_map().get("Kind", {})
@@ -146,14 +185,21 @@ func _ready() -> void:
 	_smoke_script = load("res://scripts/weapons/mortar_smoke.gd") as Script
 	_grad_round = load("res://scripts/weapons/grad_rocket.gd") as Script
 	_heavy_round = load("res://scripts/weapons/heavy_artillery_shell.gd") as Script
+	_player_colour = load("res://scripts/core/player_colour.gd") as Script
 
 
 func attach(session: Node, owner: bool) -> void:
 	detach()
 	_session = session
 	_owner = owner
+	_join_state.attach(session, owner)
 	var handlers: Dictionary = session.get("handlers")
+	if owner and not handlers.has(TRAINER_REQUEST):
+		handlers[TRAINER_REQUEST] = _receive_trainer
+	session.set_meta("community_training_room", self)
 	var native_messages: Dictionary = _network.get_script_constant_map().get("Msg", {})
+	if not native_messages.values().has(PRIORITY_PACKET) and not handlers.has(PRIORITY_PACKET):
+		handlers[PRIORITY_PACKET] = _receive_priority
 	_packet_ok = not native_messages.values().has(COUNTDOWN_PACKET) and not handlers.has(COUNTDOWN_PACKET)
 	if _packet_ok:
 		if owner:
@@ -172,6 +218,8 @@ func attach(session: Node, owner: bool) -> void:
 
 
 func set_grace(seconds: int) -> void:
+	_round_clock = -1.0
+	_last_sent = -1
 	_seconds = clampi(seconds, 0, 1800)
 	if _round_clock < 0.0:
 		_remaining = _seconds
@@ -224,31 +272,30 @@ func _bind_seat_count(game: Node) -> void:
 func set_fire_rules(rules: PackedInt32Array) -> void:
 	_fire_caps.clear()
 	_scout_enabled = false
+	_cadence_enabled = false
+	_side_income = Vector2.ONE
 	if rules.size() != LobbyState.RULE_COUNT:
 		return
 	if rules[LobbyState.FIRE_CAP_RULE] != 0:
 		_fire_caps = rules.slice(LobbyState.GUN_CAP_RULE, LobbyState.MISSILE_CAP_RULE + 1)
 	_scout_enabled = rules[LobbyState.SCOUT_RULE] != 0
 	_allied_ai = rules[LobbyState.ALLIED_AI_RULE]
+	_home_health_multiplier = float(rules[LobbyState.BASE_HP_RULE])
+	_trainer_enabled = rules[LobbyState.TRAINER_RULE] != 0
+	_cadence_enabled = rules[LobbyState.CADENCE_RULE] == 1
+	_wave_settings = rules.slice(LobbyState.PVE_RULE, LobbyState.OBSERVERS_RULE)
+	if not LobbyState.free_for_all(rules[LobbyState.MODE_RULE]):
+		_side_income = Vector2(rules[LobbyState.TEAM_INCOME_RULE], rules[LobbyState.TEAM_INCOME_RULE + 1]) / 100.0
+	_operations.reset()
+	_opening.reset()
+	_waves.clear()
+	_fieldworks.clear()
+	_wave_number = 0
+	_notice_until = 0
 
 
 func set_seat_ai_prefs(prefs: Dictionary) -> void:
 	_seat_ai_prefs = prefs.duplicate(true)
-
-
-func _seat_aggr(team: int, force: int) -> int:
-	var rec: Dictionary = _seat_ai_prefs.get(Vector2i(team, force), {})
-	return clampi(int(rec.get("aggr", _allied_ai)), 0, 2)
-
-
-func _seat_veh_blocked(game: Node, team: int, force: int) -> bool:
-	var rec: Dictionary = _seat_ai_prefs.get(Vector2i(team, force), {})
-	if rec.has("no_veh"):
-		return bool(rec["no_veh"])
-	var cb: Variant = game.get("cfg").get_meta(&"defilade_ai_vehicle_block", null)
-	if cb is Callable and (cb as Callable).is_valid():
-		return bool((cb as Callable).call(team, force))
-	return false
 
 
 func _fire_category(kind: int) -> int:
@@ -309,7 +356,14 @@ func spawn_scouts(game: Node) -> void:
 			if int(ai[team]) & (1 << force):
 				continue
 			var home: Vector3 = sites.get(Vector2i(team, force), game.call("_home", team))
-			var free: Vector3 = game.call("_free_vehicle_spot", home + forward * (12.0 + force * 3.0), taken)
+			var free := Vector3.INF
+			var side := Vector3(-forward.z, 0.0, forward.x).normalized()
+			for offset: float in [30.0, -30.0, 44.0, -44.0, 58.0, -58.0]:
+				var desired := _clamp_arena(game, home + forward * 22.0 + side * offset)
+				var spot: Vector3 = game.call("_free_vehicle_spot", desired, taken)
+				if spot.is_finite() and _clear_base_lane(supply, spot, 8.0):
+					free = spot
+					break
 			if not free.is_finite():
 				continue
 			var jeep := _vehicle.new() as Node3D
@@ -335,9 +389,18 @@ func release_economy() -> void:
 	_delivery_history.clear()
 
 
+static func _ticket_income_bonus(tickets: Array, team: int) -> float:
+	if team < 0 or team >= tickets.size() or float(tickets[team]) <= 0.0:
+		return 0.0
+	var leader := float(tickets.max())
+	return clampf((leader - float(tickets[team])) / leader, 0.0, 0.5)
+
+
 func _limit_delivery(base: Node, amount: float, now: float) -> float:
 	var team := int(base.get("team"))
 	var owner := int(base.get("force"))
+	if team >= 0 and team < 2:
+		amount *= _side_income[team]
 	var human: Array = _session.get("human_sides")
 	var ai: Array = _session.get("ai_forces")
 	if (_ai_supply != null and owner >= 0 and team >= 0 and team < mini(human.size(), ai.size())
@@ -349,6 +412,13 @@ func _limit_delivery(base: Node, amount: float, now: float) -> float:
 		elif rec.has("supply"):
 			var team_pct: float = maxf(float(_ai_supply.call(&"of", _seat_count_supply.get("cfg"))), 1.0)
 			amount *= float(rec["supply"]) / team_pct
+	if _owner and _seat_count_supply != null and _seat_count_supply.get("cfg").get_meta("community_wave_speed", {}).has(team):
+		amount *= float(_wave_settings[5]) / 100.0
+	# Apply the team multiplier before distributing shared deliveries or capping a seat.
+	if _owner and is_instance_valid(_session) and human.count(true) >= 2:
+		var conquest: Object = _seat_count_supply.get("rts_conquest")
+		if is_instance_valid(conquest):
+			amount *= 1.0 + _ticket_income_bonus(conquest.get("tickets"), team)
 	if _supply_limit <= 0 or amount <= 0.0:
 		return amount
 	var force_count := maxi(1, int(_seat_count_supply.call(&"forces_of", team)))
@@ -414,8 +484,66 @@ func _seat_population(team: int) -> int:
 
 
 func solo_tools_available() -> bool:
-	return _owner and is_instance_valid(_session) and int(_session.get("stage")) == _live_stage \
+	return _owner and is_instance_valid(_session) and not _session.get("watching") and int(_session.get("stage")) == _live_stage \
 		and (_session.get("clients") as Dictionary).is_empty()
+
+func training_available() -> bool:
+	return _trainer_enabled and is_instance_valid(_session) and int(_session.get("stage")) == _live_stage
+
+func training_action(action: int) -> void:
+	if not training_available() or _session.get("watching") or action < 0 or action > 3:
+		return
+	if _owner:
+		_apply_training(1, action)
+	else:
+		var packet := StreamPeerBuffer.new()
+		packet.put_u8(TRAINER_REQUEST)
+		packet.put_u8(action)
+		if not _join_state.send_training(packet):
+			_session.call("send", packet, 1)
+
+func _receive_trainer(peer: int, packet: StreamPeerBuffer) -> void:
+	if _owner and training_available() and packet.get_available_bytes() == 1:
+		_apply_training(peer, packet.get_u8())
+
+func _apply_training(peer: int, action: int) -> void:
+	var game := get_tree().current_scene
+	if not training_available() or not _owner or game == null or game.get("match_over") or action < 0 or action > 3:
+		return
+	var now := Time.get_ticks_msec()
+	if now < int(_trainer_cooldown.get(peer, 0)):
+		return
+	var command: Node = game.get("command")
+	var supply: Node = game.get("supply")
+	if command == null or supply == null:
+		return
+	var team := int(command.get("team"))
+	var force := int(command.get("force"))
+	if peer != 1:
+		var seat: Dictionary = (_session.get("clients") as Dictionary).get(peer, {})
+		if int(seat.get("stage", -1)) != _live_stage:
+			return
+		team = int(seat.get("team", -1))
+		force = int(seat.get("force", -1))
+	if team < 0 or force < 0:
+		return
+	_trainer_cooldown[peer] = now + 350
+	match action:
+		0: supply.call("credit", team, 500.0, force)
+		1:
+			if supply.call("manpower_enabled"):
+				supply.call("credit_men", team, 10.0, force)
+		2, 3:
+			var units: Array = game.get("vehicles" if action == 2 else "soldiers")
+			for unit: Node in units:
+				if not is_instance_valid(unit) or unit.get("dead") or unit.get("team") != team or unit.get("force") != force:
+					continue
+				if action == 2:
+					unit.set("hp", unit.call("max_hp"))
+					if unit.call("gear_damaged"):
+						unit.call("repair_gear")
+				elif not unit.get("downed") and unit.get("captor") == null:
+					unit.set("hp", unit.get_script().get_script_constant_map().MAX_HP)
 
 
 func grace_state() -> Vector2i:
@@ -440,22 +568,31 @@ func strengthen_starting_bases(game: Node) -> void:
 		for key: Vector2i in sites:
 			var site: Vector3 = sites[key]
 			if key.x == team and Vector2(site.x, site.z).distance_to(Vector2(base.position.x, base.position.z)) < 0.5:
-				# Native FOB_STATE replicates the full HP to peers.
-				base.set("hp", float(base.get("hp")) * HOME_HEALTH_MULTIPLIER)
+				if not base.has_meta("community_base_hp_scale"):
+					base.set_meta("community_base_hp_scale", _home_health_multiplier)
+					base.set("hp", float(base.get("hp")) * _home_health_multiplier)
 				break
 
 
 func _describe() -> Dictionary:
 	var offer: Dictionary = _offer.call()
 	if not offer.is_empty():
+		offer["community_china_teams"] = Engine.get_meta("community_china_teams", PackedByteArray())
 		offer[GRACE_KEY] = _seconds
 		offer[UNIT_CAP_KEY] = _unit_cap
 		offer[BASE_SPACING] = _base_spacing_percent
 		offer[SUPPLY_LIMIT_KEY] = _supply_limit
+		offer["community_large_battle_clock"] = _cadence_enabled
+		offer["community_trainer"] = _trainer_enabled
+		offer["community_hq_scale"] = int(_home_health_multiplier)
 	return offer
 
 
 func _read_offer(offer: Dictionary) -> void:
+	_cadence_enabled = offer.get("community_large_battle_clock", false) == true
+	_trainer_enabled = offer.get("community_trainer", false) == true
+	var scale := int(offer.get("community_hq_scale", 10))
+	_home_health_multiplier = float(scale if scale in LobbyState.BASE_HP_CHOICES else 10)
 	var cap: Variant = offer.get(UNIT_CAP_KEY, LobbyState.DEFAULT_UNIT_CAP)
 	if cap is int or (cap is float and is_finite(cap)):
 		set_unit_cap(int(cap))
@@ -473,15 +610,112 @@ func _send_countdown(peer: int) -> void:
 	var packet: StreamPeerBuffer = _network.call("packet", COUNTDOWN_PACKET)
 	packet.put_u8(PACKET_VERSION)
 	packet.put_u16(_remaining)
+	packet.put_u16(_wave_number)
 	_session.call("send", packet, peer)
 
 
 func _receive_countdown(peer: int, packet: StreamPeerBuffer) -> void:
-	if peer == 1 and packet.get_available_bytes() == 3 and packet.get_u8() == PACKET_VERSION:
+	if peer == 1 and packet.get_available_bytes() == 5 and packet.get_u8() == PACKET_VERSION:
 		_remaining = clampi(packet.get_u16(), 0, 1800)
+		var received := packet.get_u16()
+		if received > _wave_number:
+			_wave_number = received
+			_notice_until = Time.get_ticks_msec() + 6500
 
+
+func _apply_cadence(game: Node) -> void:
+	if not _cadence_enabled or _clock_script != null: return
+	var config: Object = game.get("quality")
+	if not is_instance_valid(config): return
+	_clock_script = game.get_script()
+	_clock_quality = config
+	_old_clock = Vector4i(int(_clock_script.get("live_hz_hold")), Engine.physics_ticks_per_second,
+			int(config.get("physics_hz")), Engine.max_physics_steps_per_frame)
+	_clock_script.set("live_hz_hold", 20)
+	config.set("physics_hz", 20)
+	Engine.physics_ticks_per_second = 20
+	Engine.max_physics_steps_per_frame = 1
+
+func _restore_clock() -> void:
+	if _clock_script == null: return
+	_clock_script.set("live_hz_hold", _old_clock.x)
+	if is_instance_valid(_clock_quality): _clock_quality.set("physics_hz", _old_clock.z)
+	Engine.physics_ticks_per_second = _old_clock.y
+	Engine.max_physics_steps_per_frame = _old_clock.w
+	_clock_script = null
+	_clock_quality = null
+
+func end_cadence() -> void:
+	_cadence_enabled = false
+	_restore_clock()
+
+func _exit_tree() -> void:
+	if Engine.get_meta(&"community_ai_transport_allowed", null) == Callable(self, "_ai_transport_allowed"):
+		Engine.remove_meta(&"community_ai_transport_allowed")
+	if Engine.get_meta(&"community_ai_production_allowed", null) == Callable(self, "_ai_production_allowed"):
+		Engine.remove_meta(&"community_ai_production_allowed")
+	end_cadence()
+
+
+func _infantry_only(game: Node, team: int, force: int) -> bool:
+	var cfg: Object = game.get("cfg")
+	if cfg == null:
+		return false
+	var masks: Dictionary = cfg.get_meta(&"community_infantry_only", {})
+	var mask := int(masks.get(team, 0))
+	if mask == 0:
+		return false
+	if force >= 0:
+		return (mask & (1 << force)) != 0
+	var ai: Dictionary = cfg.get_meta(&"community_opening_ai", {})
+	var mixed: Dictionary = cfg.get_meta(&"community_mixed_ai", {})
+	return not mixed.has(team) and mask == int(ai.get(team, 0))
+
+
+func _ai_production_allowed(game: Node, team: int, trainer: int, unit: int) -> bool:
+	if trainer == Facility.Kind.FACTORY and unit in [Vehicle.Kind.EXCAVATOR, Vehicle.Kind.TRUCK]:
+		return true
+	if trainer != Facility.Kind.FACTORY and trainer != Facility.Kind.HELIPAD and trainer != Facility.Kind.SILO:
+		return true
+	return not _infantry_only(game, team, SupplyNet.ordering_force)
+
+
+func _ai_transport_allowed(game: Node, team: int, kind: int) -> bool:
+	if kind not in LIGHT_TRANSPORTS:
+		return true
+	var elapsed := float(game.get("sim_time"))
+	if elapsed >= LIGHT_TRANSPORT_CUTOFF:
+		return false
+	var limit := 2 if elapsed < 240.0 else 1
+	var total := 0
+	for hull: Vehicle in game.get("vehicles"):
+		if is_instance_valid(hull) and not hull.dead and not hull.player and hull.team == team and hull.kind in LIGHT_TRANSPORTS:
+			total += 1
+			if total >= limit:
+				return false
+	var supply: SupplyNet = game.get("supply")
+	if supply == null:
+		return true
+	for factory: Facility in supply.facilities:
+		if not is_instance_valid(factory) or factory.team != team or factory.kind != Facility.Kind.FACTORY:
+			continue
+		for order: int in factory.queue:
+			if order in LIGHT_TRANSPORTS:
+				total += 1
+				if total >= limit:
+					return false
+	return true
 
 func detach() -> void:
+	end_cadence()
+	if is_instance_valid(_session):
+		_session.remove_meta("community_training_room")
+		var handlers: Dictionary = _session.get("handlers")
+		if handlers.get(TRAINER_REQUEST) == Callable(self, "_receive_trainer"):
+			handlers.erase(TRAINER_REQUEST)
+	_trainer_enabled = false
+	_trainer_cooldown.clear()
+	_join_state.detach()
 	_release_host_exit()
 	_bind_smoke(null)
 	release_unit_cap()
@@ -490,6 +724,8 @@ func detach() -> void:
 		var handlers: Dictionary = _session.get("handlers")
 		if handlers.get(COUNTDOWN_PACKET) == _receive_countdown:
 			handlers.erase(COUNTDOWN_PACKET)
+		if handlers.get(PRIORITY_PACKET) == _receive_priority:
+			handlers.erase(PRIORITY_PACKET)
 		if handlers.get(SMOKE_PACKET) == _receive_smoke:
 			handlers.erase(SMOKE_PACKET)
 		if _session.is_connected("client_live", _send_countdown):
@@ -508,6 +744,9 @@ func detach() -> void:
 	_remaining = 0
 	_show_countdown = true
 	_next_ai_update = 0
+	_pending_ai_seats.clear()
+	_team_coverage.clear()
+	_team_contacts.clear()
 	_fire_caps.clear()
 	_scout_enabled = false
 	_scout_world = 0
@@ -516,16 +755,20 @@ func detach() -> void:
 	_arty_next.clear()
 	_vehicle_cycle.clear()
 	_expand_next.clear()
+	_post_next.clear()
 	_seat_ai_prefs.clear()
+	_restore_radar()
 	_count.hide()
 	set_physics_process(false)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_join_state.tick()
 	var game := get_tree().current_scene
 	if is_instance_valid(game):
 		_bind_seat_count(game)
 	if not is_instance_valid(_session) or int(_session.get("stage")) != _live_stage:
+		_restore_clock()
 		_bind_smoke(null)
 		_count.hide()
 		return
@@ -534,13 +777,25 @@ func _physics_process(_delta: float) -> void:
 	var supply: Node = game.get("supply")
 	var config: Object = game.get("cfg")
 	if not is_instance_valid(supply) or config == null or config.get("backdrop") or game.get("match_over"):
+		_restore_clock()
 		_bind_smoke(null)
 		_release_host_exit()
 		_release()
 		_count.hide()
 		return
+	_apply_cadence(game)
+	if not _owner and not config.has_meta("community_wave_speed"):
+		var rates := {}
+		var humans: Array = _session.get("human_sides")
+		if _wave_settings.size() == 10 and _wave_settings[0] and humans.size()==2 and humans.count(true)<=1:
+			rates[humans.find(false) if true in humans else 1] = float(_wave_settings[6])/100.0
+		config.set_meta("community_wave_speed", rates)
 	_keep_host_spectating(game)
 	_bind_smoke(game)
+	_radar_timer -= delta
+	if _radar_timer <= 0.0:
+		_radar_timer = 0.5
+		_sync_minimap_own_colour(game)
 	if not _smoke_aim:
 		_smoke_button.visible = not _selected_smoke(game).is_empty()
 	var conquest: Object = supply.get("rts_conquest")
@@ -558,6 +813,9 @@ func _physics_process(_delta: float) -> void:
 	var remaining := _remaining
 	_count.visible = remaining > 0 and _show_countdown
 	_count.text = "备战倒计时 %d:%02d" % [remaining / 60, remaining % 60]
+	if remaining == 0 and Time.get_ticks_msec() < _notice_until and _wave_settings.size() > 1:
+		_count.visible = true
+		_count.text = "第 %d 波敌军攻势 · 集结强度 +%d%%" % [_wave_number, roundi(100.0 * (_wave_factor(_wave_number) - 1.0))]
 	if not _owner or get_tree().paused:
 		return
 	var commander: Node = game.get("rts_commander")
@@ -570,10 +828,23 @@ func _physics_process(_delta: float) -> void:
 	elif remaining == 0 and _commander != null:
 		_release()
 	var now := Time.get_ticks_msec()
-	if now >= _next_ai_update:
-		_next_ai_update = now + [2200, 1500, 1050][_allied_ai]
+	if now >= _next_ai_update and _pending_ai_seats.is_empty():
+		var ai_intervals: Array[int] = [1800, 1150, 950, 800]
+		var extra_ms := 450 if ((game.get("vehicles") as Array).size() >= 50 or (game.get("soldiers") as Array).size() >= 140) else 0
+		_next_ai_update = now + ai_intervals[clampi(_allied_ai, 0, 3)] + extra_ms
 		_update_ai(game, supply, commander, remaining > 0)
+	if not _pending_ai_seats.is_empty():
+		var seat: Vector2i = _pending_ai_seats.pop_front()
+		if not _three_sides.call("is_out", seat.x):
+			_update_ai_seat(game, supply, commander, seat, remaining > 0)
 
+
+func update_solo_smoke(game: Node) -> void:
+	if is_instance_valid(_session):
+		return
+	_bind_smoke(game)
+	if game != null and not _smoke_aim:
+		_smoke_button.visible = not _selected_smoke(game).is_empty()
 
 func _bind_smoke(game: Node) -> void:
 	if game == _smoke_world:
@@ -583,14 +854,14 @@ func _bind_smoke(game: Node) -> void:
 	_smoke_world = game
 	_cancel_smoke()
 	_smoke_button.hide()
-	if _owner and game != null and _smoke_script != null:
+	if (_owner or not is_instance_valid(_session)) and game != null and _smoke_script != null:
 		game.child_entered_tree.connect(_smoke_child)
 
 
 func _selected_smoke(game: Node) -> Array[Node3D]:
 	var eligible: Array[Node3D] = []
 	var command := game.get("command") as Node
-	if not is_instance_valid(command) or _smoke_script == null or command.get("out_watching"):
+	if not is_instance_valid(command) or _smoke_script == null or command.get("spectating") or command.get("out_watching"):
 		return eligible
 	for hull: Node3D in command.get("selected_vehicles"):
 		if is_instance_valid(hull) and _can_smoke(hull) \
@@ -639,14 +910,49 @@ func _input(event: InputEvent) -> void:
 			return
 		var sent := false
 		for hull: Node3D in _selected_smoke(_smoke_world).slice(0, 8):
-			sent = _send_smoke(hull, at) or sent
+			if _send_smoke(hull, at):
+				if not sent:
+					var radio: Node = _smoke_world.get("radio")
+					if is_instance_valid(radio) and radio.has_method("china_mission"):
+						radio.call("china_mission", command, hull.get("launcher"), true)
+				sent = true
 		_cancel_smoke()
 		if not sent:
 			_smoke_button.text = "烟幕目标不可用"
 
 
-func _send_smoke(hull: Node3D, at: Vector3) -> bool:
+func request_priority(hull: Node3D, mode: int) -> void:
+	if not is_instance_valid(_session) or _owner or mode < 0 or mode > 2: return
+	var game := get_tree().current_scene
+	var net_game: Node = game.get("net_game")
+	if not is_instance_valid(net_game): return
+	var id := int(net_game.call("id_of", hull))
+	if id > 0: _send_priority(1,id,mode)
+
+func _send_priority(peer: int,id: int,mode: int) -> void:
+	var packet: StreamPeerBuffer = _network.call("packet", PRIORITY_PACKET)
+	packet.put_u32(id)
+	packet.put_u8(mode)
+	_session.call("send",packet,peer)
+
+func _receive_priority(peer: int, packet: StreamPeerBuffer) -> void:
+	if packet.get_available_bytes()!=5 or not Engine.has_meta("community_gun_priority"): return
+	var game := get_tree().current_scene
+	if game == null or game.get("match_over") or not is_instance_valid(game.get("net_game")): return
+	var id := packet.get_u32()
+	var mode := packet.get_u8()
+	var hull: Node = game.get("net_game").call("obj",id)
+	if not is_instance_valid(hull) or not hull is Vehicle or mode>2: return
 	if _owner:
+		var seat: Dictionary = _session.get("clients").get(peer,{})
+		if seat.get("stage",-1)!=_live_stage or seat.get("team")!=hull.get("team") or seat.get("force")!=hull.get("force"): return
+	elif peer!=1 or hull.get("team")!=game.get("player_team") or hull.get("force")!=game.get("player_force"):
+		return
+	var applied: bool = Engine.get_meta("community_gun_priority").call(hull,mode)
+	if _owner and applied: _send_priority(peer,id,mode)
+
+func _send_smoke(hull: Node3D, at: Vector3) -> bool:
+	if _owner or not is_instance_valid(_session):
 		return _order_smoke(hull, at)
 	var net_game: Node = _smoke_world.get("net_game")
 	var id := int(net_game.call("id_of", hull))
@@ -669,11 +975,64 @@ func _receive_smoke(peer: int, packet: StreamPeerBuffer) -> void:
 		return
 	var net_game: Node = _smoke_world.get("net_game")
 	var hull := net_game.call("obj", packet.get_u32()) as Node3D
-	if not is_instance_valid(hull) or hull.get_script() != _vehicle \
+	if not is_instance_valid(hull) or not hull is Vehicle \
 			or hull.get("team") != client.get("team") or hull.get("force") != client.get("force"):
 		return
 	var at := Vector3(packet.get_float(), packet.get_float(), packet.get_float())
 	_order_smoke(hull, at)
+
+
+func _sync_minimap_own_colour(game: Node) -> void:
+	if _player_colour == null:
+		return
+	var hud: Node = game.get("hud")
+	if not is_instance_valid(hud):
+		return
+	var field_radar: Object = hud.get("_radar")
+	if field_radar == null or not is_instance_valid(field_radar):
+		return
+	var radar: Object = field_radar.get("radar")
+	if radar == null or not is_instance_valid(radar):
+		return
+	if _radar != radar:
+		_restore_radar()
+		_radar = radar as Node
+		if _radar == null:
+			return
+		_radar_interval = float(radar.get("scan_interval"))
+		_radar_colours = [radar.get("COL_FRIEND"), radar.get("COL_LIVE")]
+	var crowded := (game.get("vehicles") as Array).size() >= 45 or (game.get("soldiers") as Array).size() >= 140
+	radar.set("scan_interval", maxf(_radar_interval, 0.35) if crowded else _radar_interval)
+	var my_team := int(game.get("player_team"))
+	var my_force := int(game.get("player_force"))
+	var sig := radar.get_instance_id() ^ (my_team * 131) ^ (my_force * 17)
+	if sig == _radar_tinted_id:
+		return
+	var col_v: Variant = _player_colour.call(&"of", my_team, maxi(my_force, 0))
+	if not (col_v is Color):
+		return
+	var my_col: Color = col_v as Color
+	# 混战（多于 2 队）或大厅自选颜色时，将右上角小地图己方单位/领地/补给线统一染成玩家所属颜色
+	var cfg: Object = game.get("cfg")
+	var sides := int(cfg.get("teams")) if cfg != null and cfg.get("teams") != null else 2
+	var picks: Variant = _player_colour.get("picked")
+	if sides > 2 or (picks is Dictionary and not (picks as Dictionary).is_empty()):
+		radar.set("COL_FRIEND", my_col)
+		radar.set("COL_LIVE", my_col.lightened(0.18))
+		radar.set("_units_version", -1)
+		radar.set("_territory_version", -1)
+	_radar_tinted_id = sig
+
+
+func _restore_radar() -> void:
+	if is_instance_valid(_radar):
+		_radar.set("scan_interval", _radar_interval)
+		_radar.set("COL_FRIEND", _radar_colours[0])
+		_radar.set("COL_LIVE", _radar_colours[1])
+		_radar.set("_units_version", -1)
+		_radar.set("_territory_version", -1)
+	_radar = null
+	_radar_tinted_id = 0
 
 
 func _order_smoke(hull: Node3D, at: Vector3) -> bool:
@@ -683,10 +1042,28 @@ func _order_smoke(hull: Node3D, at: Vector3) -> bool:
 	if absf(at.x) > half or absf(at.z) > half or absf(at.y) > 100.0:
 		return false
 	var launcher: Node = hull.get("launcher")
-	if launcher.call("busy") or not launcher.call("fire_mission", at, float(launcher.call("min_sheaf")), 3, false):
+	if launcher.has_method(&"refusal") and not str(launcher.call(&"refusal", at)).is_empty():
 		return false
-	if launcher.get_script().resource_path.get_file() == "howitzer_launcher.gd":
+	if launcher.call("busy"):
+		if launcher.has_method(&"cease"):
+			launcher.call(&"cease")
+		else:
+			return false
+	var salvo := 6 if int(hull.get("kind")) == _grad else 3
+	var sheaf := maxf(float(launcher.call("min_sheaf")) if launcher.has_method(&"min_sheaf") else 18.0, 18.0)
+	var fired := false
+	if launcher.has_method(&"fire_mission") and bool(launcher.call("fire_mission", at, sheaf, salvo, false)):
+		fired = true
+	elif launcher.has_method(&"order_mission") and bool(launcher.call("order_mission", at, sheaf, false)):
+		fired = true
+	if not fired:
+		return false
+	# 关闭空爆引信（兼容原版榴弹炮与中国 PLZ-05 自行榴弹炮），避免在空中直接高爆误伤友军
+	if launcher.get("fuze_air") != null:
 		launcher.set("fuze_air", false)
+	if launcher.get("fuze_ask") != null:
+		launcher.set("fuze_ask", false)
+	launcher.set_meta(SMOKE_LEFT, salvo)
 	launcher.set_meta(SMOKE_MISSION, int(launcher.get("missions")))
 	return true
 
@@ -701,21 +1078,39 @@ func _mark_smoke_round(round_id: int) -> void:
 	if not is_instance_valid(round) or round.get_parent() != _smoke_world or round.get("net_cosmetic"):
 		return
 	var hull := round.get("shooter") as Node
-	if not is_instance_valid(hull) or hull.get_script() != _vehicle:
+	if not is_instance_valid(hull) or not hull is Vehicle:
 		return
 	var launcher := hull.get("launcher") as Node
-	if is_instance_valid(launcher) and launcher.get_meta(SMOKE_MISSION, -1) == int(launcher.get("missions")):
+	if not is_instance_valid(launcher):
+		return
+	var now_ms := Time.get_ticks_msec()
+	var left := int(launcher.get_meta(SMOKE_LEFT, 0))
+	var by_counter: bool = int(launcher.get_meta(SMOKE_MISSION, -1)) == int(launcher.get("missions"))
+	if left > 0 and by_counter:
+		launcher.set_meta(SMOKE_LEFT, maxi(0, left - 1))
+		# 强制关闭该发炮弹的空爆引信并挂接烟幕落点回调，确保绝不会按高爆弹炸伤友军
+		if round.get("air") != null:
+			round.set("air", false)
 		round.set_meta(SMOKE_IMPACT, _smoke_impact)
 
 
 func _smoke_impact(round: Node, at: Vector3) -> bool:
 	if is_instance_valid(_smoke_world) and round.get_parent() == _smoke_world:
-		_smoke_script.call("burst", _smoke_world, at, int(round.get("team")), 0)
+		var t := int(round.get("team"))
+		var shooter := round.get("shooter") as Node3D
+		var axis := Vector3.RIGHT
+		if round.get_script() == _heavy_round and is_instance_valid(shooter):
+			axis = _smoke_script.call("axis_for", shooter.global_position, at)
+		var normal := Vector3(-axis.z, 0.0, axis.x)
+		var howitzer: bool = round.get_script() == _heavy_round
+		var offsets := [Vector2(-18, 0), Vector2(-9, 4), Vector2.ZERO, Vector2(9, -4), Vector2(18, 0)] if howitzer else [Vector2.ZERO, Vector2(5.5, -3.5), Vector2(-5.5, 3.5)]
+		for offset: Vector2 in offsets:
+			_smoke_script.call("burst", _smoke_world, at + axis * offset.x + normal * offset.y, t, 0)
 	return true
 
 
 func _keep_host_spectating(game: Node) -> void:
-	if not _owner or (_session.get("clients") as Dictionary).is_empty() \
+	if not _owner or _session.get("watching") or (_session.get("clients") as Dictionary).is_empty() \
 			or not _three_sides.call("is_out", int(game.get("player_team"))):
 		_release_host_exit()
 		return
@@ -768,27 +1163,45 @@ func _release() -> void:
 
 
 func _update_ai(game: Node, supply: Node, commander: Node, preparing: bool) -> void:
+	_team_contacts.clear()
+	_team_coverage.clear()
 	var computers: Array = _session.get("ai_forces")
 	var human: Array = _session.get("human_sides")
 	var counts: Array = _session.get("side_forces")
+	var planned: Dictionary = game.get("cfg").get_meta("community_opening_ai", {})
 	for team in range(mini(computers.size(), human.size())):
 		if _three_sides.call("is_out", team):
 			continue
-		if not preparing and not human[team]:
-			continue # 全 AI 阵营由原版指挥官运行。
-		var covered := {}
+		var enhanced := int(game.get("cfg").get_meta("community_improved_masks", {}).get(team, 0))
+		if not preparing and enhanced != 0 and not planned.has(team):
+			_operations.tick(self, game, supply, commander, team, int(counts[team]))
+		if not human[team] and not preparing:
+			if game.get("cfg").get_meta("community_wave_speed", {}).has(team) and _round_clock >= 0:
+				_tick_wave(game, supply, team, int(counts[team]), int(computers[team]))
+			if not planned.has(team):
+				continue
+		_team_coverage[team] = {}
 		for force in range(int(counts[team])):
 			if (int(computers[team]) & (1 << force)) == 0:
 				continue
-			var squads := _seat_squads(game, team, force)
-			if preparing:
-				for squad: Node in squads:
-					var id := squad.get_instance_id()
-					if not _squads.has(id):
-						_squads[id] = [weakref(squad), squad.get("objective"), squad.call("centre")]
-					squad.call("order_move", _squads[id][2])
-			else:
-				_manage_ai_seat(game, supply, commander, team, force, squads, covered)
+			_pending_ai_seats.append(Vector2i(team, force))
+
+
+func _update_ai_seat(game: Node, supply: Node, commander: Node, seat: Vector2i, preparing: bool) -> void:
+	var squads := _seat_squads(game, seat.x, seat.y)
+	if preparing:
+		for squad: Node in squads:
+			var id := squad.get_instance_id()
+			if not _squads.has(id):
+				_squads[id] = [weakref(squad), squad.get("objective"), squad.call("centre")]
+			squad.call("order_move", _squads[id][2])
+	else:
+		for squad: Node in squads:
+			squad.set("player", false)
+		var covered: Dictionary = _team_coverage[seat.x]
+		covered["force"] = seat.y
+		covered.erase("sector")
+		_manage_ai_seat(game, supply, commander, seat.x, seat.y, squads, covered)
 
 
 func _seat_squads(game: Node, team: int, force: int) -> Array[Node]:
@@ -798,7 +1211,7 @@ func _seat_squads(game: Node, team: int, force: int) -> Array[Node]:
 			continue
 		var alive: Array = squad.call("alive")
 		if not alive.is_empty() and alive.all(func(brain):
-			return is_instance_valid(brain) and is_instance_valid(brain.get("body")) and brain.get("body").get("force") == force):
+			return is_instance_valid(brain) and is_instance_valid(brain.get("body")) and _force_matches(brain.get("body"),team,force)):
 			squads.append(squad)
 	return squads
 
@@ -806,7 +1219,7 @@ func _seat_squads(game: Node, team: int, force: int) -> Array[Node]:
 func _manage_ai_seat(game: Node, supply: Node, commander: Node, team: int, force: int,
 		squads: Array[Node], covered: Dictionary) -> void:
 	var armour: Array[Node3D] = []
-	var aa_count := 0
+	var team_aa := 0
 	var arty_count := 0
 	var tank_count := 0
 	var aa_kinds: Array[int] = [_sam, int(_kinds.get("GEPARD", -1)), int(_kinds.get("SHILKA", -1))]
@@ -814,23 +1227,35 @@ func _manage_ai_seat(game: Node, supply: Node, commander: Node, team: int, force
 	var tank_kinds: Array[int] = [_tank, int(_kinds.get("T90", -1)), int(_kinds.get("T72", -1)),
 		int(_kinds.get("ABRAMS", -1)), int(_kinds.get("LEOPARD", -1))]
 	for hull: Node3D in game.get("vehicles"):
-		if (is_instance_valid(hull) and hull.get("team") == team and hull.get("force") == force
-				and not hull.get("dead") and not hull.call("is_logistics") and hull.get("heli") == null):
+		if is_instance_valid(hull) and hull.get("team") == team and not hull.get("dead"):
+			if hull.get("aad") != null or int(hull.get("kind")) in aa_kinds:
+				team_aa += 1
+		if not is_instance_valid(hull) or hull.get("team") != team or not _force_matches(hull, team, force) or hull.get("dead"):
+			continue
+		hull.set("player", false)
+		if (not hull.call("is_logistics") or hull.get("aad") != null) and hull.get("heli") == null:
 			armour.append(hull)
 			var hk := int(hull.get("kind"))
-			if hull.get("aad") != null or (hk >= 0 and hk in aa_kinds):
-				aa_count += 1
-			elif hull.get("launcher") != null or (hk >= 0 and hk in arty_kinds):
+			if hk in arty_kinds:
 				arty_count += 1
-			elif hk >= 0 and hk in tank_kinds:
+			elif hk in tank_kinds or int(hull.get("variant")) == 12075:
 				tank_count += 1
 	var bases: Array[Node3D] = []
-	var unbuilt_bases: Array[Node3D] = []
 	var base: Node3D
 	var barracks: Node3D
 	var factory: Node3D
 	var research: Node3D
+	var medical: Node3D
+	var pad: Node3D
+	var all_barracks: Array[Node3D] = []
+	var all_factories: Array[Node3D] = []
+	var friendly: Array[Node3D] = []
+	var barracks_count := 0
+	var factory_count := 0
+	var construction: Node3D
 	for node: Node3D in supply.get("fobs"):
+		if is_instance_valid(node) and node.get("team") == team and node.get("built") and supply.call("is_live", node):
+			friendly.append(node)
 		if not _owns(node, team, force):
 			continue
 		if node.get("built"):
@@ -839,92 +1264,312 @@ func _manage_ai_seat(game: Node, supply: Node, commander: Node, team: int, force
 				if base == null:
 					base = node
 		else:
-			unbuilt_bases.append(node)
+			construction = node
+	if bases.is_empty() and not friendly.is_empty():
+		base = friendly[force % friendly.size()]
+		bases.append(base)
 	for node: Node3D in supply.get("facilities"):
 		if not _owns(node, team, force):
 			continue
 		var fkind := int(node.get("kind"))
+		if not node.get("built") and construction == null:
+			construction = node
 		if fkind == _barracks:
-			barracks = node
+			barracks_count += 1
+			if node.get("built"):
+				all_barracks.append(node)
+			if _better_training_site(node, barracks):
+				barracks = node
 		elif fkind == _factory:
-			factory = node
+			factory_count += 1
+			if node.get("built"):
+				all_factories.append(node)
+			if _better_training_site(node, factory):
+				factory = node
+		elif fkind == Facility.Kind.HELIPAD:
+			pad = node
+		elif fkind == _medical:
+			medical = node
 		elif fkind == _research:
 			research = node
 
+	for post: Node3D in supply.get("posts"):
+		if _owns(post, team, force):
+			if not post.get("built"):
+				if construction == null:
+					construction = post
 	var enemies := _scan_enemies(game, supply, team)
+	var sector: Vector3 = _operations.sectors.get(Vector2i(team, force), Vector3.INF)
+	if sector.is_finite():
+		covered["sector"] = sector
 	var enemy_air := _enemy_has_air(game, team)
 	var supply_script := supply.get_script() as Script
 	var previous := int(supply_script.get("ordering_force"))
 	supply_script.set("ordering_force", force)
-	var veh_blocked: bool = _seat_veh_blocked(game, team, force)
-	var aggr: int = _seat_aggr(team, force)
-	if base != null:
-		# 1) Buy ALL available supply trucks on every live base so economy booms immediately!
-		for b: Node3D in bases:
-			if commander.call("road_hot", team, b):
-				continue
-			if str(supply.call("truck_error", team, b)) == "":
-				supply.call("buy_truck", team, b)
-		# 2) Build Barracks first
-		if barracks == null:
-			barracks = _place_shed(game, supply, commander, bases, team, _barracks)
-		# 3) Expand to 2nd FOB early (cheaper than Factory and doubles supply + manpower income!)
-		var base_targets: Array[int] = [2, 3, 3]
-		var base_target: int = base_targets[aggr]
-		var total_bases := bases.size() + unbuilt_bases.size()
-		if total_bases < 2 and unbuilt_bases.is_empty() and barracks != null and squads.size() >= 1:
-			var f2 := _expand_allied_fob(game, supply, bases, team, force)
-			if f2 != null:
-				unbuilt_bases.append(f2)
-				total_bases += 1
-		# 4) Build Factory & Research Lab (unlocks all high-tier tanks, IFVs, SAMs, artillery!)
-		if not veh_blocked and barracks != null and factory == null and squads.size() >= 1:
-			factory = _place_shed(game, supply, commander, bases, team, _factory)
-		if not veh_blocked and _research >= 0 and research == null and barracks != null \
-				and not bool(supply.call("tech_open", team)):
-			research = _place_shed(game, supply, commander, bases, team, _research)
-		# 5) Expand to 3rd FOB once Factory is placed
-		if total_bases < base_target and unbuilt_bases.is_empty() and factory != null and squads.size() >= 2:
-			var f3 := _expand_allied_fob(game, supply, bases, team, force)
-			if f3 != null:
-				unbuilt_bases.append(f3)
-	# Also count vehicles already queued in this seat's factory so we never over-produce AA or artillery!
+	var improved := (int(game.get("cfg").get_meta("community_improved_masks", {}).get(team, 0)) & (1 << force)) != 0
+	var aggr := 3 if improved else 1
+	var plan := _opening.update(self, game, supply as SupplyNet, commander, team, force, bases, construction, barracks, squads, enemies)
+	construction = plan.site as Node3D
+	plan.opening.factory_started = factory != null
+	if plan.motorize and base != null and (construction == null or (factory == null and plan.opening.unlocked)):
+		var money := float(supply.call("balance", team, force))
+		if barracks == null and int(plan.opening.phase) >= 3:
+			construction = _place_shed(game, supply, commander, bases, team, _barracks)
+		elif factory == null and not squads.is_empty() and money >= Facility.cost(_factory) and commander.call("_may_build", team, _factory):
+			construction = _place_shed(game, supply, commander, bases, team, _factory)
+		elif int(plan.opening.phase) < 3:
+			pass
+		elif is_instance_valid(factory) and factory.get("built") and _research >= 0 and research == null \
+				and not armour.is_empty() and money >= Facility.cost(_research) + 180.0 and not supply.call("tech_open", team):
+			construction = _place_shed(game, supply, commander, bases, team, _research)
+		elif pad == null and not armour.is_empty() and money >= 1450.0 and is_instance_valid(factory) and factory.get("built"):
+			construction = _place_shed(game, supply, commander, bases, team, Facility.Kind.HELIPAD)
+		elif improved and money >= 1400.0 and barracks_count < 2:
+			construction = _place_shed(game, supply, commander, bases, team, _barracks)
+		elif improved and money >= 1700.0 and factory_count < 2:
+			construction = _place_shed(game, supply, commander, bases, team, _factory)
+		elif medical == null and squads.size() >= 4 and money >= 850.0:
+			construction = _place_shed(game, supply, commander, bases, team, _medical)
+	# A radar delivery or another seat's queued order already covers this team.
+	for kind: int in aa_kinds:
+		if kind >= 0:
+			team_aa += int(supply.call("pending_calls_of", team, kind))
+	for shed: Node in supply.get("facilities"):
+		if is_instance_valid(shed) and shed.get("team") == team and int(shed.get("kind")) == _factory:
+			for queued: int in shed.get("queue"):
+				if queued in aa_kinds:
+					team_aa += 1
 	var queued_armour := 0
-	if is_instance_valid(factory):
-		var fq: Variant = factory.get("queue")
+	for line: Node3D in all_factories:
+		var fq: Variant = line.get("queue")
 		if fq is Array:
 			for qk in (fq as Array):
 				var kind_i := int(qk)
 				queued_armour += 1
-				if kind_i >= 0 and kind_i in aa_kinds:
-					aa_count += 1
-				elif kind_i >= 0 and kind_i in arty_kinds:
+				if kind_i >= 0 and kind_i in arty_kinds:
 					arty_count += 1
-				elif kind_i >= 0 and kind_i in tank_kinds:
+				elif kind_i in tank_kinds or (kind_i == Vehicle.Kind.BRADLEY and int(game.call("faction_of", team)) == 1):
 					tank_count += 1
+	var reserve_tech: bool = plan.motorize and _research >= 0 and armour.size() + queued_armour >= 2 \
+		and is_instance_valid(factory) and factory.get("built") and not supply.call("tech_open", team)
 	var soldiers := 0
 	for squad: Node in squads:
 		soldiers += (squad.call("alive") as Array).size()
-	_train_allied(game, supply, commander, team, force, base, barracks, factory,
-		squads.size(), soldiers, armour.size() + queued_armour, tank_count, aa_count, arty_count, enemy_air)
+	if is_instance_valid(barracks):
+		for unit: int in barracks.get("queue"):
+			soldiers += SupplyNet.men_for(_barracks, unit)
+	var has_engineer := false
+	var has_at := false
+	for squad: Node in squads:
+		for brain: Node in squad.call("alive"):
+			var cls: Object = brain.get("body").get("cls")
+			if cls != null and cls.get("repairs"):
+				has_engineer = true
+			if cls != null and cls.get("rockets"):
+				has_at = true
+	var repairs_needed := armour.any(func(hull: Node3D) -> bool:
+		return float(hull.get("hp")) < float(hull.call("max_hp")) * 0.7 or hull.call("gear_damaged"))
+	if repairs_needed and not has_engineer:
+		_request_specialist(commander, supply, team, barracks, 4)
+	elif not has_at and int(commander.call("_armour_threat", team)) > 0:
+		_request_specialist(commander, supply, team, barracks, 2)
+	elif not armour.is_empty() and squads.size() >= 3 and _can_queue(barracks) and int(commander.call("_class_count",team,SoldierClass.Kind.MORTAR)) == 0:
+		var mortar := int(SoldierClass.Kind.MORTAR)
+		var price := float(commander.call("_unit_cost",_barracks,mortar,team))
+		if price > 0 and float(supply.call("balance", team, force)) >= price + 260.0 and commander.call("_unit_allowed",team,_barracks,mortar):
+			supply.call("train_at",team,barracks,mortar,price)
+	if bool(plan.opening.get("want_at", false)) and _can_queue(barracks) and not has_at:
+		_request_specialist(commander, supply, team, barracks, 2)
+		plan.opening.want_at = false
+	if bool(plan.opening.get("want_carrier", false)) and _can_queue(factory) and float(supply.call("balance", team, force)) >= 1250.0:
+		var model := Vehicle.Kind.MAXXPRO if int(game.call("faction_of", team)) == 0 else Vehicle.Kind.KOZAK
+		var quote := float(commander.call("_unit_cost", _factory, model, team))
+		if commander.call("_unit_allowed", team, _factory, model) and quote > 0.0 and supply.call("train_at", team, factory, model, quote):
+			plan.opening.want_carrier = false
+			plan.opening.carrier_after = float(game.get("sim_time")) + 120.0
+	if plan.motorize:
+		var lines := maxi(1, maxi(all_barracks.size(), all_factories.size()))
+		for i in lines:
+			var shed: Node = all_barracks[i] if i < all_barracks.size() else null
+			var plant: Node = all_factories[i] if i < all_factories.size() else null
+			var before_q := int(plant.call("queued")) if plant != null else 0
+			_train_allied(game, supply, commander, team, force, base, shed, plant,
+				squads.size(), soldiers, armour.size() + queued_armour, tank_count, team_aa, arty_count, enemy_air, aa_kinds, aggr, reserve_tech)
+			if plant != null and int(plant.call("queued")) > before_q:
+				var queued: int = plant.get("queue").back()
+				queued_armour += 1
+				team_aa += int(queued in aa_kinds)
+				arty_count += int(queued in arty_kinds)
+				tank_count += int(queued in tank_kinds)
+	elif plan.defences and soldiers < 15 and _can_queue(barracks):
+		_train_infantry(supply, commander, team, force, barracks)
+	if _can_queue(pad):
+		var aircraft := -1
+		if not supply.call("hinds_over_pads", team, force):
+			aircraft = int(commander.call("pad_aircraft", team))
+		elif Bomber.enabled and supply.call("tech_open", team) and int(supply.call("strikes_ready", team)) == 0:
+			aircraft = SupplyNet.AIRSTRIKE_UNIT
+		if aircraft >= 0 and commander.call("_unit_allowed", team, Facility.Kind.HELIPAD, aircraft):
+			var price := float(commander.call("_unit_cost", Facility.Kind.HELIPAD, aircraft, team))
+			if price > 0.0 and float(supply.call("balance", team, force)) >= price + 175.0:
+				supply.call("train_at", team, pad, aircraft, price)
 	supply_script.set("ordering_force", previous)
+	if plan.motorize:
+		_opening.advance_drives(self, game, commander, team, force, base, plan.front as Node3D, enemies)
 
-	var construction: Node3D
-	var build_queue: Array[Node3D] = []
-	build_queue.append_array(unbuilt_bases)
-	build_queue.append_array([barracks, factory, research])
-	for site: Node3D in build_queue:
-		if is_instance_valid(site) and not site.get("built"):
-			construction = site
-			break
-	if construction != null and not squads.is_empty():
-		_assign_builders(game, construction, squads)
+	for station: Node3D in friendly:
+		_service_armour(armour, squads, station.global_position)
+	for hull: Node3D in armour:
+		if hull.call("factory_departing") or hull.has_meta("community_service"):
+			continue
+		var refuge: Node3D
+		var distance := INF
+		for station in friendly:
+			var d := hull.global_position.distance_squared_to(station.global_position)
+			if d < distance and _nearest_enemy(station.global_position, enemies, 65.0).is_empty():
+				refuge = station
+				distance = d
+		if refuge == null:
+			continue
+		var heavy: bool = hull.call("is_tank") or int(hull.get("variant")) == 12075 or int(hull.get("kind")) in [Vehicle.Kind.BMP, Vehicle.Kind.BRADLEY]
+		var critical: bool = float(hull.get("hp")) < float(hull.call("max_hp")) * 0.38 or hull.get("tracks_dead")
+		var safe := Vector3.INF
+		if critical and (heavy or hull.get("aad") != null) and distance > 45.0 * 45.0:
+			safe = refuge.global_position + refuge.global_position.direction_to(hull.global_position) * 20.0
+		elif heavy:
+			var foe := _nearest_enemy(hull.global_position, enemies, 44.0)
+			if not foe.is_empty():
+				safe = hull.global_position + (foe.pos as Vector3).direction_to(hull.global_position) * 36.0
+		if safe.is_finite():
+			var expires := float(hull.get_meta("community_reverse_until", 0.0))
+			if float(game.get("sim_time")) >= expires:
+				_reverse_script.call("order", [hull], PackedVector3Array([_clamp_arena(game, safe)]), _reverse_mode)
+				hull.set_meta("community_reverse_until", float(game.get("sim_time")) + 5.0)
+		elif hull.get("launcher") != null:
+			hull.set_meta("community_battery_control", true)
+			_run_allied_artillery(game, supply, team, hull, refuge.global_position, enemies, Time.get_ticks_msec())
+	var builders: Array[Node] = []
+	for squad: Node in squads:
+		if not squad.has_meta("community_assault_squad") and free_for_work(squad):
+			builders.append(squad)
+	var mounted: Object = commander.get("mounted")
+	if mounted != null:
+		for held: Node in mounted.call("held", team):
+			builders.erase(held)
+	if plan.defences:
+		_fortify(game, supply, team, force, plan.front as Node3D, builders, construction != null)
+	if construction != null and not plan.digger and not builders.is_empty():
+		_separate_builders(commander, construction, builders)
+		_assign_builders(game, construction, builders)
 
-	_command_allied_forces(game, supply, team, aggr, base, squads, armour, enemies, covered)
+	if not game.get("cfg").get_meta("community_opening_ai", {}).has(team):
+		_command_allied_forces(game, supply, team, aggr, base, builders, armour, enemies, covered)
 
 
-static func _owns(node: Node, team: int, force: int) -> bool:
-	return is_instance_valid(node) and node.get("team") == team and node.get("force") == force and float(node.get("hp")) > 0.0
+static func _better_training_site(candidate: Node3D, current: Node3D) -> bool:
+	if current == null:
+		return true
+	if not _can_queue(candidate, 2):
+		return false
+	return not _can_queue(current, 2) or int(candidate.call("queued")) < int(current.call("queued"))
+
+
+func _separate_builders(commander: Node, construction: Node3D, squads: Array[Node]) -> void:
+	for squad: Node in squads:
+		if squad.has_meta("community_construction_detail"):
+			return
+	var best: Node
+	var distance := INF
+	for squad: Node in squads:
+		var men: Array = squad.call("alive")
+		if men.size() < 6 or squad.call("in_contact"):
+			continue
+		var dist: float = construction.global_position.distance_squared_to(squad.call("centre"))
+		if dist < distance:
+			distance = dist
+			best = squad
+	if best == null:
+		return
+	var workers: Array = []
+	for brain: Node in best.call("alive"):
+		var body: Soldier = brain.get("body")
+		if brain != best.get("leader") and not body.downed and not body.stowed() and not body.cls.repairs:
+			workers.append(brain)
+			if workers.size() >= 2:
+				break
+	if workers.size() < 2:
+		return
+	var war: Object = commander.get("war")
+	var party: Node = war.call("party_of", int(best.get("team")), workers, construction.global_position, "construction detail")
+	if is_instance_valid(party):
+		party.set_meta("community_construction_detail", true)
+		squads.append(party)
+
+
+func _request_specialist(commander: Node, supply: Node, team: int, shed: Node, card: int) -> void:
+	if not _can_queue(shed) or _cards == null:
+		return
+	var unit := int(_cards.call("unit_of", card))
+	if commander.call("_unit_allowed", team, _barracks, unit):
+		var cost := float(commander.call("_unit_cost", _barracks, unit, team))
+		if cost > 0.0:
+			supply.call("train_at", team, shed, unit, cost)
+
+
+func _service_armour(hulls: Array[Node3D], squads: Array[Node], home: Vector3) -> void:
+	for hull: Node3D in hulls:
+		if hull.global_position.distance_squared_to(home) > 75.0 * 75.0:
+			continue
+		var crew := hull.get("crew") as Node
+		var driver := crew != null and bool(crew.call("wants", 0))
+		var repair := float(hull.get("hp")) < float(hull.call("max_hp")) * 0.98 or bool(hull.call("gear_damaged"))
+		if not driver and not repair:
+			if hull.has_meta("community_service"):
+				hull.remove_meta("community_service")
+			continue
+		var best: Node
+		var best_squad: Node
+		var nearest := INF
+		for squad: Node in squads:
+			for brain: Node in squad.call("alive"):
+				var body := brain.get("body") as Node3D
+				var cls: Object = body.get("cls")
+				if cls == null or not cls.get("repairs") or brain.call("in_danger") or brain.get("suspended"):
+					continue
+				var job: Object = brain.call("hull_errand")
+				if job != null and job != hull:
+					continue
+				var distance := body.global_position.distance_squared_to(hull.global_position)
+				if distance < nearest:
+					best = brain
+					best_squad = squad
+					nearest = distance
+		if best == null:
+			continue
+		squads.erase(best_squad)
+		hull.set_meta("community_service", true)
+		if best.call("hull_errand") == hull:
+			continue
+		var body := best.get("body") as Node3D
+		if repair:
+			var point: Vector3 = hull.call("repair_point", body.global_position)
+			if body.global_position.distance_to(point) > 2.0:
+				best_squad.call("order_move", point)
+			else:
+				best.call("repair", hull)
+		elif best.call("crew_order", hull, 0):
+			(crew.get("filler") as Array)[0] = body
+
+
+func _force_matches(node: Node, team: int, force: int) -> bool:
+	var owner := int(node.get("force"))
+	if owner == force:
+		return true
+	var sides: Array = _session.get("human_sides")
+	return owner < 0 and force == 0 and team >= 0 and team < sides.size() and not sides[team]
+
+func _owns(node: Node, team: int, force: int) -> bool:
+	return is_instance_valid(node) and node.get("team") == team and _force_matches(node, team, force) and float(node.get("hp")) > 0.0
 
 
 func _assign_builders(game: Node, construction: Node3D, squads: Array[Node]) -> void:
@@ -939,18 +1584,34 @@ func _assign_builders(game: Node, construction: Node3D, squads: Array[Node]) -> 
 	var index := 0
 	var nearest := INF
 	for i in squads.size():
-		var distance: float = work.distance_squared_to(squads[i].call("centre"))
+		var distance: float = work.distance_squared_to(squads[i].call("centre")) / mini(4, (squads[i].call("alive") as Array).size())
+		if squads[i].has_meta("community_construction_detail"):
+			distance *= 0.15
+		if (squads[i].call("alive") as Array).any(func(m: Node): return m.get("build_ordered") and m.get("build_job_at") == work):
+			index = i
+			nearest = 0.0
+			break
 		if distance < nearest:
 			nearest = distance
 			index = i
 	var workers: Node = squads.pop_at(index)
+	if nearest > 55.0 * 55.0 and squads.size() >= 2:
+		var escort: Node = squads[0]
+		for candidate: Node in squads:
+			if work.distance_squared_to(candidate.call("centre")) < work.distance_squared_to(escort.call("centre")):
+				escort = candidate
+		squads.erase(escort)
+		escort.call("order_move", work + Vector3(7, 0, 5))
 	workers.set("player", false)
+	workers.set_meta("community_build_until", float(game.get("sim_time")) + 5.0)
 	for brain: Node in workers.call("alive"):
 		if not brain.get("build_ordered") or brain.get("build_job_at") != work:
 			brain.call("order_build_at", work)
 
 
 func _scan_enemies(game: Node, supply: Node, team: int) -> Array[Dictionary]:
+	if _team_contacts.has(team):
+		return _team_contacts[team]
 	var anchors: Array[Vector3] = []
 	for s: Node3D in game.get("soldiers"):
 		if is_instance_valid(s) and not s.get("dead") and s.get("team") == team:
@@ -962,6 +1623,7 @@ func _scan_enemies(game: Node, supply: Node, team: int) -> Array[Dictionary]:
 		if is_instance_valid(f) and float(f.get("hp")) > 0.0 and f.get("team") == team:
 			anchors.append(f.global_position)
 	var out: Array[Dictionary] = []
+	_team_contacts[team] = out
 	if anchors.is_empty():
 		return out
 	# Sample anchors stride to keep scan fast in huge battles
@@ -971,7 +1633,7 @@ func _scan_enemies(game: Node, supply: Node, team: int) -> Array[Dictionary]:
 			continue
 		var pos := v.global_position
 		if _near_any(pos, anchors, stride, 250.0):
-			out.append({"pos": pos, "armour": not v.call("is_logistics"), "weight": 3.0 if not v.call("is_logistics") else 1.5})
+			out.append({"pos": pos, "unit": v, "armour": not v.call("is_logistics"), "weight": 3.0 if not v.call("is_logistics") else 1.5})
 	var sol_stride := maxi(1, (game.get("soldiers") as Array).size() / 80)
 	var sols: Array = game.get("soldiers")
 	var si := 0
@@ -982,7 +1644,12 @@ func _scan_enemies(game: Node, supply: Node, team: int) -> Array[Dictionary]:
 			continue
 		var pos := s.global_position
 		if _near_any(pos, anchors, stride, 210.0):
-			out.append({"pos": pos, "armour": false, "weight": 1.0})
+			var cls: Object = s.get("cls")
+			out.append({"pos": pos, "unit": s, "infantry": true, "armour": false, "weight": 2.5 if cls != null and cls.get("rockets") else 1.0})
+	for field: String in ["facilities","posts","fobs"]:
+		for site: Node3D in supply.get(field):
+			if is_instance_valid(site) and site.get("team") != team and site.get("hp") > 0 and _near_any(site.global_position,anchors,stride,220.0):
+				out.append({"pos":site.global_position,"unit":site,"armour":false,"weight":3.5})
 	return out
 
 
@@ -1059,7 +1726,25 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 	var arty_hulls: Array[Node3D] = []
 	for hull: Node3D in armour:
 		hull.set("player", false)
-		if hull.call("factory_departing"):
+		if hull.has_meta("community_lift"):
+			var trip: Dictionary = hull.get_meta("community_lift")
+			var bay: Node = hull.get("bay")
+			var destination: Vector3 = trip.goal
+			var rider: Node = instance_from_id(trip.squad) if is_instance_id_valid(trip.squad) else null
+			if not is_instance_valid(rider) or bay == null:
+				hull.remove_meta("community_lift")
+			elif hull.global_position.distance_to(destination) < 30.0 or now > int(trip.until) or not _nearest_enemy(hull.global_position,enemies,72.0).is_empty():
+				bay.call("unload", hull.global_position)
+				hull.remove_meta("community_lift")
+			else:
+				squads.erase(rider)
+				if int(bay.call("aboard")) >= int(trip.count) or now >= int(trip.depart):
+					if int(bay.call("aboard")) == 0:
+						hull.remove_meta("community_lift")
+					elif not hull.call("has_orders") or (hull.call("order_point") as Vector3).distance_to(destination) > 20.0:
+						hull.call("order_to", destination)
+				continue
+		if hull.call("factory_departing") or hull.has_meta("community_service"):
 			continue
 		if hull.get("launcher") != null:
 			arty_hulls.append(hull)
@@ -1093,7 +1778,11 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 			away = away.normalized() if away.length_squared() > 0.5 else (home_pos - pos).normalized()
 			if edist < 44.0:
 				var kite := _clamp_arena(game, epos + away * 88.0)
-				hull.call("order_to", kite)
+				var previous: Dictionary = _unit_commit.get(hid, {})
+				if previous.get("mode") == "kite" and now < int(previous.get("until", 0)):
+					front_armour_goals.append(epos)
+					continue
+				_reverse_script.call("order", [hull], PackedVector3Array([kite]), _reverse_mode)
 				_unit_commit[hid] = {"goal": kite, "until": now + 4500, "mode": "kite"}
 				front_armour_goals.append(epos)
 				continue
@@ -1108,7 +1797,7 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 		# Objective push with sticky commitment (prevents ping-ponging)
 		var goal := Vector3.INF
 		var rec: Dictionary = _unit_commit.get(hid, {})
-		if base_threat.is_finite():
+		if base_threat.is_finite() and pos.distance_to(base_threat) < 155.0:
 			goal = base_threat
 		elif not rec.is_empty() and now < int(rec.get("until", 0)) and _goal_still_relevant(supply, team, rec["goal"]):
 			goal = rec["goal"]
@@ -1137,12 +1826,14 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 			if pos.distance_to(retreat) > 22.0 and (not hull.call("has_orders") or (hull.call("order_point") as Vector3).distance_to(retreat) > 24.0):
 				hull.call("order_to", retreat)
 			continue
-		var front_ref := front_armour_goals[0] if not front_armour_goals.is_empty() else _objective(supply, team, pos, covered, aggr)
+		var front_ref := front_armour_goals[aa_hulls.find(hull) % front_armour_goals.size()] if not front_armour_goals.is_empty() else _objective(supply, team, pos, covered, aggr)
 		if front_ref.is_finite():
 			var back_dir := home_pos - front_ref
 			back_dir.y = 0.0
 			back_dir = back_dir.normalized() if back_dir.length_squared() > 1.0 else Vector3.BACK
-			var aa_anchor := _clamp_arena(game, front_ref + back_dir * 48.0)
+			var slot := aa_hulls.find(hull)
+			var offset := Vector3(-back_dir.z, 0.0, back_dir.x) * (float(slot % 3 - 1) * 14.0)
+			var aa_anchor := _clamp_arena(game, front_ref + back_dir * (48.0 + 12.0 * float(slot / 3)) + offset)
 			if pos.distance_to(aa_anchor) > 28.0 and (not hull.call("has_orders") or (hull.call("order_point") as Vector3).distance_to(aa_anchor) > 36.0):
 				hull.call("order_to", aa_anchor)
 
@@ -1163,7 +1854,7 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 		if is_instance_valid(base) and float(squad.call("ammo_state")) < 0.22:
 			target = base.global_position
 			_unit_commit[sid] = {"goal": target, "until": now + 6000, "mode": "rearm"}
-		elif base_threat.is_finite() and defenders_sent < 2 and centre.distance_to(base_threat) < 220.0:
+		elif base_threat.is_finite() and defenders_sent < maxi(1,squads.size()/3) and centre.distance_to(base_threat) < 150.0:
 			target = base_threat
 			defenders_sent += 1
 			_unit_commit[sid] = {"goal": target, "until": now + 7000, "mode": "defend"}
@@ -1174,8 +1865,15 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 				var epos: Vector3 = local_foe["pos"]
 				var to_foe := epos - centre
 				to_foe.y = 0.0
-				var flank := Vector3(-to_foe.z, 0.0, to_foe.x).normalized() * (18.0 if (sid % 2 == 0) else -18.0)
-				target = _clamp_arena(game, epos - to_foe.normalized() * 26.0 + flank)
+				# Let the native infantry brain fight from its chosen cover within effective range.
+				if to_foe.length() <= 65.0:
+					if rec.get("mode", "") != "hold":
+						for brain: Node in squad.call("alive"):
+							brain.call("hold_here")
+						_unit_commit[sid] = {"goal": centre, "until": now + 4000, "mode": "hold"}
+					if now < int(_unit_commit[sid].until):
+						continue
+				target = _objective(supply, team, centre, covered, aggr) if to_foe.length() <= 65.0 else _clamp_arena(game, epos - to_foe.normalized() * 52.0)
 			elif not rec.is_empty() and now < int(rec.get("until", 0)) and _goal_still_relevant(supply, team, rec["goal"]):
 				target = rec["goal"]
 			else:
@@ -1191,11 +1889,82 @@ func _command_allied_forces(game: Node, supply: Node, team: int, aggr: int, base
 					_unit_commit[sid] = {"goal": target, "until": now + AI_COMMIT_MS, "mode": "capture"}
 
 		if target.is_finite():
+			if centre.distance_to(target) > 130.0 and _nearest_enemy(centre, enemies, 85.0).is_empty():
+				var reserved := false
+				for hull: Node3D in combat_hulls:
+					var bay: Node = hull.get("bay")
+					var members: Array = squad.call("alive")
+					if bay == null or hull.has_meta("community_lift") or hull.global_position.distance_to(centre) > 22.0 or int(bay.call("inside_capacity")) < 2 or int(bay.call("free_seats")) < members.size():
+						continue
+					var boarding := 0
+					for brain: Node in members:
+						if bay.call("order_aboard", brain.get("body")):
+							boarding += 1
+					if boarding > 0:
+						hull.call("stop")
+						hull.set_meta("community_lift", {"squad": sid, "goal": target, "depart": now + 14000, "until": now + 95000, "count": boarding})
+						reserved = true
+						break
+				if reserved:
+					continue
 			var previous_goal: Vector3 = squad.get("objective")
 			if leaving_construction or not previous_goal.is_finite() or previous_goal.distance_squared_to(target) > 49.0:
 				squad.call("order_move", target)
 			covered[target] = int(covered.get(target, 0)) + 1
 
+
+class ContactDensity extends RefCounted:
+	var points := PackedVector3Array()
+	var weights := PackedFloat64Array()
+	var scores: Array[float] = []
+
+	# A 35 m cell contains every possible neighbour in its surrounding 3 x 3 cells.
+	# Construct all buckets on the main thread and never resize shared arrays in workers.
+	var bins := {}
+	var keys: Array[Vector2i] = []
+	var nearby := {}
+
+	func score_range(chunk: int, width: int) -> void:
+		for i in range(chunk * width, mini((chunk + 1) * width, points.size())):
+			var at := points[i]
+			var score := weights[i]
+			if bins.is_empty():
+				for j in points.size():
+					if at.distance_squared_to(points[j]) < 1225.0: score += weights[j]
+			else:
+				for bucket: Array in nearby[keys[i]]:
+					for j: int in bucket:
+						if at.distance_squared_to(points[j]) < 1225.0: score += weights[j]
+			scores[i] = score
+
+	func fill(contacts: Array[Dictionary]) -> void:
+		var spatial := contacts.size() >= 96
+		for contact in contacts:
+			var pos: Vector3 = contact.pos
+			if spatial:
+				var cell := Vector2i(floori(pos.x / 35.0), floori(pos.z / 35.0))
+				if not bins.has(cell): bins[cell] = []
+				bins[cell].append(points.size())
+				keys.append(cell)
+			points.append(pos)
+			weights.append(contact.weight)
+		for cell: Vector2i in bins:
+			var neighbours: Array = []
+			for dz in range(-1,2):
+				for dx in range(-1,2):
+					var key := cell + Vector2i(dx,dz)
+					if bins.has(key): neighbours.append(bins[key])
+			nearby[cell] = neighbours
+		scores.resize(points.size())
+		var chunks := 4 if spatial else 0
+		if chunks >= 2 and OS.get_processor_count() >= 4:
+			var width := ceili(float(points.size()) / chunks)
+			var task := WorkerThreadPool.add_group_task(score_range.bind(width), chunks, chunks, false, "AI contact density")
+			WorkerThreadPool.wait_for_group_task_completion(task)
+		else:
+			score_range(0,points.size())
+		for i in contacts.size():
+			contacts[i]["density"] = scores[i]
 
 func _run_allied_artillery(game: Node, supply: Node, team: int, hull: Node3D,
 		home_pos: Vector3, enemies: Array[Dictionary], now: int) -> void:
@@ -1205,6 +1974,15 @@ func _run_allied_artillery(game: Node, supply: Node, team: int, hull: Node3D,
 	var hid := hull.get_instance_id()
 	# Keep artillery safely positioned near rear base
 	var pos := hull.global_position
+	var previous_hp := float(hull.get_meta("community_battery_hp",hull.get("hp")))
+	var hp := float(hull.get("hp"))
+	hull.set_meta("community_battery_hp",hp)
+	if previous_hp-hp > 4.0 and home_pos.is_finite():
+		if launcher.has_method("cease"):
+			launcher.call("cease")
+		hull.call("order_to",_clamp_arena(game,pos.lerp(home_pos,0.4)+Vector3(18,0,12)))
+		_arty_next[hid] = now+6000
+		return
 	var near_foe := _nearest_enemy(pos, enemies, 130.0, false)
 	if not near_foe.is_empty() and home_pos.is_finite():
 		var safe := _clamp_arena(game, home_pos + (pos - (near_foe["pos"] as Vector3)).normalized() * 22.0)
@@ -1214,20 +1992,28 @@ func _run_allied_artillery(game: Node, supply: Node, team: int, hull: Node3D,
 	if now < int(_arty_next.get(hid, 0)) or bool(launcher.call("busy")):
 		return
 	var target := Vector3.INF
+	var clustered_infantry := false
+	var allies: Array[Vector3] = []
+	for squad: Squad in game.get("squads"):
+		if is_instance_valid(squad) and squad.team == team:
+			allies.append(squad.centre())
+	for v: Vehicle in game.get("vehicles"):
+		if is_instance_valid(v) and not v.dead and v.team == team:
+			allies.append(v.global_position)
 	if not enemies.is_empty():
-		# Pick densest enemy cluster
+		# All batteries share this team's contact snapshot until the next scan.
+		if not enemies[0].has("density"):
+			ContactDensity.new().fill(enemies)
 		var best_score := -1.0
 		for e: Dictionary in enemies:
 			var p: Vector3 = e["pos"]
-			if pos.distance_to(p) < 120.0:
+			if pos.distance_to(p) < 120.0 or _near_any(p, allies, 1, 25.0):
 				continue
-			var score := float(e["weight"])
-			for e2: Dictionary in enemies:
-				if (e2["pos"] as Vector3).distance_to(p) < 35.0:
-					score += float(e2["weight"])
+			var score := float(e["density"])
 			if score > best_score:
 				best_score = score
 				target = p
+				clustered_infantry = bool(e.get("infantry", false)) and score >= 3.0
 	if not target.is_finite():
 		var flags: Object = supply.get("points")
 		if is_instance_valid(flags):
@@ -1235,13 +2021,35 @@ func _run_allied_artillery(game: Node, supply: Node, team: int, hull: Node3D,
 				var holder := int(flag.get("holder"))
 				if holder >= 0 and holder != team:
 					var at: Vector3 = flag.get("at")
-					if pos.distance_to(at) >= 120.0:
+					if pos.distance_to(at) >= 120.0 and not _near_any(at, allies, 1, 25.0):
 						target = at
 						break
 	if target.is_finite():
+		var reach := float(launcher.call("reach_max")) if launcher.has_method("reach_max") else INF
+		if pos.distance_to(target) > reach:
+			var stand := _clamp_arena(game, target + target.direction_to(pos) * reach * 0.82)
+			if not hull.call("has_orders") or (hull.call("order_point") as Vector3).distance_to(stand) > 25.0:
+				hull.call("order_to", stand)
+			return
+		if launcher.has_method("deployed_or_deploying") and not launcher.call("deployed_or_deploying"):
+			launcher.call("deploy")
+			return
+		if launcher.has_method("refusal") and not str(launcher.call("refusal", target)).is_empty():
+			return
 		var sheaf := float(launcher.call("min_sheaf")) if launcher.has_method("min_sheaf") else 14.0
 		var salvo := 4 if int(hull.get("kind")) == _grad else 3
-		if bool(launcher.call("fire_mission", target, sheaf, salvo, false)):
+		var fired := false
+		if clustered_infantry and launcher.has_method("fire_air_mission"):
+			fired = bool(launcher.call("fire_air_mission", target, sheaf))
+		elif clustered_infantry and launcher.get("fuze_air") != null:
+			var old_fuze := bool(launcher.get("fuze_air"))
+			launcher.set("fuze_air", true)
+			fired = bool(launcher.call("fire_mission", target, sheaf, salvo, false))
+			if not fired:
+				launcher.set("fuze_air", old_fuze)
+		else:
+			fired = bool(launcher.call("fire_mission", target, sheaf, salvo, false))
+		if fired:
 			_arty_next[hid] = now + ARTY_COOLDOWN_MS
 
 
@@ -1261,43 +2069,83 @@ func _goal_still_relevant(supply: Node, team: int, goal: Vector3) -> bool:
 
 
 func _objective(supply: Node, team: int, origin: Vector3, covered: Dictionary, aggr: int = -1) -> Vector3:
+	if covered.has("sector"):
+		return covered["sector"]
 	var target := Vector3.INF
 	var distance := INF
 	var flags: Object = supply.get("points")
-	var aggr_idx := clampi(aggr if aggr >= 0 else _allied_ai, 0, 2)
-	var defence_weights: Array[float] = [120.0, 80.0, 45.0]
+	var aggr_idx := clampi(aggr if aggr >= 0 else _allied_ai, 0, 3)
+	var defence_weights: Array[float] = [120.0, 80.0, 45.0, 32.0]
 	if is_instance_valid(flags):
-		for flag in flags.get("points"):
+		var targets: Array = flags.get("points").duplicate()
+		var game: Node = supply.get("game")
+		var forward: Vector3 = game.call("inward_of",team)
+		var side := Vector3(-forward.z,0,forward.x)
+		targets.sort_custom(func(a: Object,b: Object): return (a.get("at") as Vector3).dot(side) < (b.get("at") as Vector3).dot(side))
+		var group := int(covered.get("groups",0))
+		covered["groups"] = group+1
+		var lane := posmod(int(covered.get("force",0)) + group/2, maxi(1,targets.size()))
+		for index in targets.size():
+			var flag: Object = targets[index]
 			var ours: bool = flag.get("holder") == team
 			var contested: bool = ours and int(flag.get("capture_team")) >= 0 and int(flag.get("capture_team")) != team
 			if ours and not contested:
 				continue
 			var at: Vector3 = flag.get("at")
 			var defence: float = defence_weights[aggr_idx] if contested else 0.0
-			var next := origin.distance_to(at) + 75.0 * int(covered.get(at, 0)) - defence
-			if next < distance:
-				distance = next
-				target = at
-	if not target.is_finite() and is_instance_valid(flags):
-		for flag in flags.get("points"):
-			var at: Vector3 = flag.get("at")
-			var next := origin.distance_to(at) + 75.0 * int(covered.get(at, 0))
+			var load_count := 0
+			for goal: Variant in covered:
+				if goal is Vector3 and goal.distance_squared_to(at) < 48.0*48.0:
+					load_count += int(covered[goal])
+			var next := origin.distance_to(at) * 0.35 + 180.0 * load_count + (0.0 if lane == index else 145.0) - defence
 			if next < distance:
 				distance = next
 				target = at
 	if not target.is_finite():
-		for base in supply.get("fobs"):
-			if is_instance_valid(base) and base.get("team") != team and base.get("built"):
+		for base: Node3D in supply.get("fobs"):
+			if not is_instance_valid(base) or base.get("team")==team or not base.get("built"):
+				continue
+			var value := origin.distance_to(base.global_position) + 180.0*int(covered.get(base.global_position,0))
+			if value < distance:
+				distance = value
 				target = base.global_position
-				break
 	return target
+
+
+func _clear_base_lane(supply: Node, at: Vector3, clearance: float) -> bool:
+	var p := Vector2(at.x, at.z)
+	for base: Node3D in supply.get("fobs"):
+		if not is_instance_valid(base) or float(base.get("hp")) <= 0.0:
+			continue
+		var origin := Vector2(base.global_position.x, base.global_position.z)
+		if origin.distance_to(p) < 15.0 + clearance:
+			return false
+		var link: Dictionary = supply.get("links").get(base.get_instance_id(), {})
+		var roads: Array = link.get("roads", [])
+		for road in roads:
+			var a: Vector2 = road.a
+			var b: Vector2 = road.b
+			if a != b and Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < clearance:
+				return false
+		if roads.is_empty():
+			var gates: Array = supply.get("gates")
+			var team := int(base.get("team"))
+			if team >= 0 and team < gates.size():
+				var gate: Vector3 = gates[team]
+				var end := Vector2(gate.x, gate.z)
+				if end.is_finite() and end != origin and Geometry2D.get_closest_point_to_segment(p, origin, end).distance_to(p) < clearance:
+					return false
+	for shed: Node3D in supply.get("facilities"):
+		if is_instance_valid(shed) and shed.global_position.distance_to(at) < clearance + 8.0:
+			return false
+	return true
 
 
 func _place_shed(game: Node, supply: Node, commander: Node, bases: Array[Node3D], team: int, kind: int) -> Node3D:
 	if kind < 0 or bases.is_empty():
 		return null
 	var at: Vector3 = commander.call("_ring_site", team, kind, bases)
-	if at.is_finite():
+	if at.is_finite() and _clear_base_lane(supply, at, 12.0):
 		var built: Node3D = supply.call("build_facility", at, team, kind)
 		if built != null:
 			return built
@@ -1309,13 +2157,35 @@ func _place_shed(game: Node, supply: Node, commander: Node, bases: Array[Node3D]
 		for i: int in 12:
 			var ang := TAU * float(i) / 12.0
 			var p := Vector3(clampf(home.x + cos(ang) * r, -lim, lim), 0.0, clampf(home.z + sin(ang) * r, -lim, lim))
+			if not _clear_base_lane(supply, p, 12.0):
+				continue
 			var built: Node3D = supply.call("build_facility", p, team, kind)
 			if built != null:
 				return built
 	return null
 
 
-func _expand_allied_fob(game: Node, supply: Node, bases: Array[Node3D], team: int, force: int) -> Node3D:
+func _place_allied_outpost(game: Node, supply: Node, bases: Array[Node3D], team: int, force: int) -> Node3D:
+	var seat := Vector2i(team, force)
+	var now := float(game.get("sim_time"))
+	if now < float(_post_next.get(seat, 0.0)):
+		return null
+	_post_next[seat] = now + 12.0
+	var link := load("res://scripts/logistics/outpost_link.gd") as Script
+	var forward: Vector3 = _operations.direction(game, team, force, bases[0].global_position)
+	for base: Node3D in bases:
+		if not link.call("feeds", base):
+			continue
+		for distance: float in [58.0, 76.0, 48.0, 88.0, 38.0]:
+			for offset: float in [0.0, 0.52, -0.52, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1]:
+				var dir := forward.normalized().rotated(Vector3.UP, offset)
+				var site := _clamp_arena(game, base.global_position + dir * distance)
+				if str(supply.call("outpost_error", site, team)) == "" and str(link.call("why_not", game, site, team, base)) == "":
+					return supply.call("build_outpost", site, team, Vector2(dir.x, dir.z), base) as Node3D
+	return null
+
+
+func _expand_allied_fob(game: Node, supply: Node, bases: Array[Node3D], team: int, force: int, enemies: Array[Dictionary]) -> Node3D:
 	if bases.is_empty():
 		return null
 	var seat := Vector2i(team, force)
@@ -1328,13 +2198,15 @@ func _expand_allied_fob(game: Node, supply: Node, bases: Array[Node3D], team: in
 		return null
 	var anchor := bases[bases.size() - 1].global_position
 	var spacing := float(supply.call("min_spacing")) if supply.has_method("min_spacing") else 120.0
-	var inward: Vector3 = game.call("inward_of", team) as Vector3
+	var inward: Vector3 = _operations.direction(game, team, force, anchor)
 	var base_ang := atan2(inward.z, inward.x) if inward.length_squared() > 0.01 else 0.0
 	for dist: float in [spacing + 14.0, spacing + 42.0, spacing + 76.0, spacing + 115.0]:
 		for step in 16:
 			var offset := float((step + 1) / 2) * (TAU / 16.0) * (1.0 if step % 2 == 0 else -1.0)
 			var ang := base_ang + offset
 			var cand := _clamp_arena(game, Vector3(anchor.x + cos(ang) * dist, 0.0, anchor.z + sin(ang) * dist))
+			if not _nearest_enemy(cand, enemies, 95.0).is_empty():
+				continue
 			if str(supply.call("placement_error", cand, team)) == "":
 				var made: Node3D = supply.call("build_fob", cand, team)
 				if made != null:
@@ -1367,41 +2239,52 @@ func _ensure_allied_radar(game: Node, supply: Node, base: Node3D, team: int, bal
 
 func _train_allied(game: Node, supply: Node, commander: Node, team: int, force: int,
 		base: Node3D, barracks: Node, factory: Node, squads: int, soldiers: int,
-		armour: int, tank_count: int, aa_count: int, arty_count: int, enemy_air: bool) -> void:
-	var short_on_infantry := squads < 2 or soldiers < 10
+		armour: int, tank_count: int, aa_count: int, arty_count: int, enemy_air: bool, aa_kinds: Array[int], aggr: int,
+		reserve_tech: bool) -> void:
+	if _infantry_only(game, team, force):
+		if soldiers < 24 + 6 * aggr:
+			_train_infantry(supply, commander, team, force, barracks)
+		return
+	var short_on_infantry := soldiers < 7
 	if short_on_infantry:
 		_train_infantry(supply, commander, team, force, barracks)
+	if reserve_tech:
+		return
 
-	var veh_blocked: bool = _seat_veh_blocked(game, team, force)
-	var aggr: int = _seat_aggr(team, force)
 	var armour_goal := ARMOUR_TARGET + (aggr - 1) * 2
 	var balance := float(supply.call("balance", team, force))
-	var saving_for_vehicle := false
+	armour_goal += 2 if balance >= 1200.0 else 0
+	# While the first production line comes online, buy only emergency
+	# replacements. A fixed infantry floor protects the existing push.
+	var saving_for_vehicle := armour == 0 and base != null and (
+		is_instance_valid(factory) or bool(commander.call("_may_build", team, _factory)))
 
-	if not veh_blocked and armour < armour_goal and _tank >= 0 and _carrier >= 0:
+	if armour < armour_goal and _tank >= 0 and _carrier >= 0:
 		var fac_id := int(game.call("faction_of", team))
 		var has_radar_opt := _faction_script != null and bool(_faction_script.call("has_radar", fac_id))
 		var fac_ready := _can_queue(factory, 2)
 		var radar_ready := has_radar_opt and supply.call("radar_of", team) != null
-		if has_radar_opt and not radar_ready and squads >= 2:
-			_ensure_allied_radar(game, supply, base, team, balance)
-			radar_ready = supply.call("radar_of", team) != null
+		var radar_cost := 0.0 if radar_ready else RtsSettings.cost(CommandLayer.Tool.RADAR)
 
-		if fac_ready or radar_ready:
+		if fac_ready or radar_ready or (has_radar_opt and squads >= 2):
 			var seat := Vector2i(team, force)
 			var cycle := int(_vehicle_cycle.get(seat, 0))
 			var roles: Array[int] = []
+			var aa_goal := 2 + int(enemy_air) if armour >= 2 else int(enemy_air)
+			var late := float(game.get("sim_time")) >= 540.0
 			if armour == 0:
 				roles = [_carrier, _tank]
-			elif (enemy_air or armour >= 4) and aa_count == 0 and _sam >= 0:
+			elif aa_count < aa_goal and _sam >= 0 and (enemy_air or tank_count > 0):
 				roles = [_sam, _tank, _carrier]
-			elif armour >= 4 and arty_count == 0 and (_artillery >= 0 or _grad >= 0):
+			elif armour >= 2 and arty_count < (2 if balance >= 1800.0 else 1) and (_artillery >= 0 or _grad >= 0):
 				if _artillery >= 0:
 					roles.append(_artillery)
 				if _grad >= 0:
 					roles.append(_grad)
 				roles.append_array([_tank, _carrier])
-			elif tank_count <= armour / 2:
+			elif armour >= 2 and cycle % 4 == 2 and balance >= 850.0:
+				roles = [_carrier, _tank]
+			elif late or tank_count <= armour / 2:
 				roles = [_tank, _carrier]
 			else:
 				roles = [_carrier, _tank] if (cycle % 2 == 0) else [_tank, _carrier]
@@ -1411,15 +2294,42 @@ func _train_allied(game: Node, supply: Node, commander: Node, team: int, force: 
 			var supply_script := supply.get_script() as Script
 			for role: int in roles:
 				var variants := 4 if role == _carrier else 2
+				var candidates: Array[int] = []
+				var china: bool = Engine.get_meta("community_china_teams", PackedByteArray()).has(team)
+				for v_idx in variants:
+					var model := int(game.call("rts_hull_kind", role, team, (cycle + v_idx) % variants, true))
+					if china and model == Vehicle.Kind.BTR:
+						model = Vehicle.Kind.BMP
+					if not candidates.has(model):
+						candidates.append(model)
+				if role == _carrier and _faction_script != null:
+					for light: int in [Vehicle.Kind.MAXXPRO, Vehicle.Kind.KOZAK]:
+						if not candidates.has(light) and (bool(_faction_script.call("fields", fac_id, light)) or (china and light == Vehicle.Kind.KOZAK)):
+							candidates.append(light)
 				var picked_kind := -1
 				var picked_cost := INF
 				var picked_call := false
-				for v_idx in variants:
-					var kind := int(game.call("rts_hull_kind", role, team, (cycle + v_idx) % variants, true))
-					if kind < 0:
+				var rich := balance >= 850.0 or late
+				if role == _carrier and rich:
+					var mech := Vehicle.Kind.BMP if china or fac_id == 1 else Vehicle.Kind.BRADLEY
+					var heavy_kind := Vehicle.Kind.BRADLEY if fac_id == 1 and not china and (cycle >> 2) % 2 == 0 and supply.call("tech_open", team) else mech
+					candidates.erase(heavy_kind)
+					candidates.push_front(heavy_kind)
+				if role == _tank and china:
+					var chinese_kind := Vehicle.Kind.T72 if tank_count % 2 == 1 else Vehicle.Kind.T90
+					candidates.erase(chinese_kind)
+					candidates.push_front(chinese_kind)
+				if late and balance >= 1800 and role in [_artillery, _grad] and cycle % 3 == 0:
+					candidates.push_front(Vehicle.Kind.SCUD if china or cycle % 2 == 0 else Vehicle.Kind.TOS)
+				if not rich and role == _carrier:
+					candidates.sort_custom(func(a: int, b: int) -> bool:
+						return float(commander.call("_unit_cost", _factory, a, team)) < float(commander.call("_unit_cost", _factory, b, team)))
+				var role_floor := INF
+				for kind: int in candidates:
+					if kind < 0 or _fire_at_cap(team, _factory, kind) or (kind in aa_kinds and aa_count >= mini(aa_goal, 3)):
 						continue
 					var calls_in := _faction_script != null and bool(_faction_script.call("calls_in", fac_id, kind))
-					if calls_in and not radar_ready:
+					if calls_in and not radar_ready and (not has_radar_opt or squads < 2):
 						continue
 					if not calls_in and not fac_ready:
 						continue
@@ -1428,27 +2338,36 @@ func _train_allied(game: Node, supply: Node, commander: Node, team: int, force: 
 					var cost := float(commander.call("_unit_cost", _factory, kind, team))
 					if cost <= 0.0:
 						continue
-					cheapest_wanted = minf(cheapest_wanted, cost)
-					if cost <= balance and cost < picked_cost:
+					var total := cost + radar_cost if calls_in else cost
+					role_floor = minf(role_floor, total)
+					cheapest_wanted = minf(cheapest_wanted, total)
+					if total <= balance:
 						if supply_script.has_method("men_for") and not bool(supply.call("has_men", team, supply_script.call("men_for", _factory, kind))):
 							continue
-						if calls_in and str(supply.call("tank_call_error", team, kind)) != "":
+						if calls_in and radar_ready and str(supply.call("tank_call_error", team, kind)) != "":
 							continue
 						picked_kind = kind
 						picked_cost = cost
 						picked_call = calls_in
+						break
 				if picked_kind >= 0:
 					if picked_call:
-						ordered = bool(supply.call("call_tank", team, picked_kind, picked_cost))
+						if radar_ready or _ensure_allied_radar(game, supply, base, team, balance):
+							ordered = bool(supply.call("call_tank", team, picked_kind, picked_cost))
+						balance = float(supply.call("balance", team, force))
 					else:
 						ordered = bool(supply.call("train_at", team, factory, picked_kind, picked_cost))
 					if ordered:
 						_vehicle_cycle[seat] = cycle + 1
-						balance -= picked_cost
 						break
+				# One cheap carrier is enough to cover the opening. Keep
+				# saving for the next armour or fire-support role instead of
+				# turning every deposit into another light transport.
+				if role == roles[0] and role != _carrier and armour > 0 and not short_on_infantry and role_floor < INF and balance < role_floor:
+					break
 			# Reserve budget so barracks doesn't starve the factory before a vehicle is affordable!
 			if not ordered and cheapest_wanted < INF and balance < cheapest_wanted:
-				saving_for_vehicle = (armour < 2) or (squads >= 4)
+				saving_for_vehicle = not short_on_infantry
 
 	if not short_on_infantry and not saving_for_vehicle and (squads < SQUAD_TARGET + 2 * (aggr - 1) or soldiers < 24 + 6 * aggr):
 		_train_infantry(supply, commander, team, force, barracks)
@@ -1472,3 +2391,136 @@ func _train_infantry(supply: Node, commander: Node, team: int, force: int, barra
 
 static func _can_queue(shed: Node, max_q: int = 1) -> bool:
 	return is_instance_valid(shed) and shed.get("built") and shed.call("supplied") and int(shed.call("queued")) < max_q
+
+func free_squad(squad: Node) -> bool:
+	var now := float(get_tree().current_scene.get("sim_time"))
+	return not squad.has_meta("community_construction_detail") and free_for_work(squad) and float(squad.get_meta("community_build_until", 0.0)) <= now
+
+func free_for_work(squad: Node) -> bool:
+	var now := float(get_tree().current_scene.get("sim_time"))
+	return maxf(float(squad.get_meta("community_opening_rush_until", 0.0)), float(squad.get_meta("community_raid_until", 0.0))) <= now
+
+func sector_orders(commander: Node, team: int, free: Array) -> void:
+	var force := maxi(0, SupplyNet.ordering_force)
+	if _opening.is_motorized(team, force):
+		_opening.plan_attacks(self, commander, team, force, free)
+	_operations.assign_sector(self, commander, team, free)
+
+func wave_squad_ready(squad: Node) -> bool:
+	return squad.has_meta("community_wave_released")
+
+func _wave_factor(number: int) -> float:
+	return minf(16.0, pow(1.0 + float(_wave_settings[1])/100.0, mini(120,maxi(0,number-1))))
+
+func _tick_wave(game: Node, supply: Node, team: int, seats: int, mask: int) -> void:
+	var time := float(game.get("sim_time"))
+	if not _waves.has(team):
+		var general: Object = game.get("rts_commander").call("general", team)
+		var bias: int = _wave_settings[-1]
+		if bias > 0:
+			general.set("plan_armour", float(general.get("plan_armour")) * (1.0 + 0.25 * bias))
+			general.set("wants_grads", maxi(int(general.get("wants_grads")), bias))
+			if bias == 2:
+				general.set("plan_air", float(general.get("plan_air")) * 1.25)
+		_waves[team] = {"number":0,"after":time,"last_wave":time,"deployed":{}}
+		if _seconds > 0:
+			_reward_seats(supply,team,seats,mask,_wave_settings[7],_wave_settings[8])
+	var state: Dictionary = _waves[team]
+	if time < float(state.after):
+		return
+	if state.number > 0 and time >= float(state.after) + 55.0 and not state.get("regrouped",false):
+		# A later attack can combine reinforcements with surviving groups.
+		state.deployed.clear()
+		state.regrouped = true
+	var fresh := {}
+	var power := 0
+	for squad: Node in game.get("squads"):
+		if not is_instance_valid(squad) or squad.get("team") != team or state.deployed.has(squad.get_instance_id()):
+			continue
+		var alive: Array = squad.call("alive")
+		if not alive.is_empty():
+			fresh[squad.get_instance_id()] = true
+			power += alive.size()
+	for hull: Node3D in game.get("vehicles"):
+		if is_instance_valid(hull) and hull.get("team") == team and not hull.get("dead") and not hull.call("is_logistics") and not state.deployed.has(hull.get_instance_id()):
+			fresh[hull.get_instance_id()] = true
+			power += 6
+	var desired := ceili(8.0 * seats * _wave_factor(state.number+1) * _wave_settings[4] / 100.0)
+	var goal := mini(desired,maxi(8, _unit_cap*seats))
+	if power < goal and not (time - float(state.last_wave) >= 135.0 and power >= mini(10, ceili(goal * 0.4))):
+		return
+	state.deployed.merge(fresh)
+	for id: int in fresh:
+		var unit := instance_from_id(id)
+		if is_instance_valid(unit):
+			unit.set_meta("community_wave_released", true)
+	state.number += 1
+	state.last_wave = time
+	state.after = time + 22.0
+	state.regrouped = false
+	_reward_seats(supply,team,seats,mask,_wave_settings[2],_wave_settings[3])
+	_wave_number = state.number
+	_notice_until = Time.get_ticks_msec()+6500
+	_send_countdown(0)
+
+func _reward_seats(supply: Node,team: int,seats: int,mask: int,points: int,men: int) -> void:
+	for force in seats:
+		if mask & (1 << force):
+			supply.call("credit",team,float(points),force)
+			supply.call("credit_men",team,float(men),force)
+
+func _fortify(game: Node,supply: Node,team: int,force: int,base: Node3D,squads: Array[Node],building: bool) -> void:
+	var trench: Node = game.get("trench")
+	if trench == null or base == null:
+		return
+	var key := Vector2i(team,force)
+	var record: Dictionary = _fieldworks.get(key,{})
+	var time := float(game.get("sim_time"))
+	var worker: Node = instance_from_id(record.worker) if is_instance_id_valid(int(record.get("worker",0))) else null
+	if worker != null and squads.has(worker) and time < float(record.get("until",0)) and trench.call("staked",record.cell):
+		squads.erase(worker)
+		worker.set_meta("community_build_until", time + 5.0)
+		for brain: Node in worker.call("alive"):
+			if not brain.get("build_ordered"):
+				brain.call("order_build_at",record.at)
+		return
+	if squads.size() < (3 if building else 2) or time < float(record.get("next",0)):
+		return
+	var front: Vector3 = _operations.direction(game, team, force, base.global_position)
+	var at := base.global_position + front * 42.0
+	var flags: Object = supply.get("points")
+	if flags != null and not _operations.sectors.has(Vector2i(team,force)):
+		for flag: Object in flags.get("points"):
+			if flag.get("holder") == team and (flag.get("at") as Vector3).distance_to(base.global_position) > at.distance_to(base.global_position):
+				at = flag.get("at")
+	var serial := int(record.get("serial",0))
+	at += Vector3(-front.z,0,front.x) * (8 + 5 * (serial % 5)) * (-1 if serial % 2 else 1)
+	var cell: Vector2i = trench.call("cell_of",at)
+	at = trench.call("centre_of",cell)
+	_fieldworks[key] = {"serial":serial+1,"next":time+8.0}
+	if trench.call("staked",cell) or trench.call("blocked_at",at,2.0) or not _clear_base_lane(supply,at,9.0):
+		return
+	var tool: int = CommandLayer.Tool.TRENCH if serial % 3 == 0 else (CommandLayer.Tool.SANDBAGS if serial % 3 == 1 else CommandLayer.Tool.HMG)
+	var cost := float(RtsSettings.cost(tool))
+	if float(supply.call("balance",team,force)) < cost+120.0:
+		return
+	var made := false
+	if tool == CommandLayer.Tool.TRENCH:
+		made = bool(trench.call("plan",cell,team))
+	elif tool == CommandLayer.Tool.SANDBAGS:
+		made = bool(trench.call("plan_sandbags",at,team))
+	else:
+		made = bool(trench.call("plan_job",cell,TrenchNet.JOB_HMG,team))
+	if not made:
+		return
+	if cost > 0:
+		supply.call("spend",team,cost,force)
+	worker = squads[0]
+	for candidate: Node in squads:
+		if at.distance_squared_to(candidate.call("centre")) < at.distance_squared_to(worker.call("centre")):
+			worker = candidate
+	squads.erase(worker)
+	worker.set_meta("community_build_until", time + 5.0)
+	for brain: Node in worker.call("alive"):
+		brain.call("order_build_at",at)
+	_fieldworks[key] = {"worker":worker.get_instance_id(),"cell":cell,"at":at,"until":time+65.0,"serial":serial+1,"next":time+36.0}

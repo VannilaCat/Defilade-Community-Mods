@@ -136,7 +136,7 @@ A 队和 B 队都需要至少一个席位。	Teams A and B each need at least on
 房间已关闭。	Room closed.
 [联机大厅] 原版脚本与扩展不匹配：	[LAN Lobby] Stock script does not match the patch: 
 超大版本	Extra Large
-AI 保护期（分钟）	AI Preparation Time (min)
+防御准备期（分钟）	Defense Prep (min)
 开局后这段时间内 AI 不出兵、不进攻。0 = 关闭	During preparation, AI does not train units or attack. 0 disables this setting.
 玩家起始票数	Player Starting Tickets
 征服模式。0 = 不修改（用游戏菜单的设置）	Conquest. 0 uses the game menu's setting.
@@ -146,9 +146,9 @@ AI 每车补给的百分比，10～400。0 = 用游戏菜单的设置	Supply per
 AI 每波进攻兵力倍率	AI Attack Wave Size
 AI 攒够「原值 × 倍率」的兵力才发起一波进攻。越大每波越大、间隔越长	Higher multipliers make the AI wait for more troops before launching each attack.
 反攻奖励：补给	Counterattack Bonus Supply
-保护期结束时一次性给 AI 的补给点数	One-time supply bonus for the AI when preparation ends.
+防御准备期结束时一次性给 AI 的补给点数	One-time supply bonus for the AI when preparation ends.
 反攻奖励：人力	Counterattack Bonus Manpower
-保护期结束时一次性给 AI 的人力（不超过人力上限）	One-time AI manpower bonus when preparation ends, up to the manpower cap.
+防御准备期结束时一次性给 AI 的人力（不超过人力上限）	One-time AI manpower bonus when preparation ends, up to the manpower cap.
 玩家开局补给	Player Starting Supply
 开局时玩家的补给点数。0 = 不修改（游戏默认 840）	Player supply at the start. 0 uses the stock value of 840.
 一键加补给数量	Supply per Button Press
@@ -163,18 +163,18 @@ AI 攒够「原值 × 倍率」的兵力才发起一波进攻。越大每波越�
 花费后自动补足到此值。0 = 关闭。保存后生效	Refill supply to this amount after spending. 0 disables it. Applies on save.
 步兵备用弹匣保底	Minimum Spare Infantry Magazines
 自动补齐己方步兵的备用弹匣。0 = 关闭。保存后生效	Automatically replenishes friendly infantry magazines. 0 disables it. Applies on save.
-保护期内双方票数不减少	Freeze Tickets During Preparation
+防御准备期内双方票数不减少	Freeze Tickets During Preparation
 避免玩家趁 AI 不动时占旗扣掉 AI 的票	Prevents ticket bleed while the AI is held.
-屏幕上显示保护期倒计时	Show Preparation Countdown
+屏幕上显示防御准备期倒计时	Show Preparation Countdown
 自动补满玩家人力	Auto-refill Player Manpower
 用原版人力上限补充。保存后生效	Refills manpower to the stock cap. Applies on save.
-[单人修改器] v%s 已加载：保护期 %.1f 分钟，票数 玩家 %d / AI %d，按 F8 打开设置	[Solo Trainer] v%s loaded: %.1f min preparation, %d player / %d AI tickets. Press F8 for settings.
+[单人修改器] v%s 已加载：防御准备期 %.1f 分钟，票数 玩家 %d / AI %d，按 F8 打开设置	[Solo Trainer] v%s loaded: %.1f min preparation, %d player / %d AI tickets. Press F8 for settings.
 F8 打开单人修改器	F8 opens the Solo Trainer
 约 %.2f 公里见方 · %d 个占领点	About %.2f km across · %d capture points
 设置已保存	Settings saved
 保存失败（错误 %d）	Save failed (error %d)
-保护期结束，AI 开始行动！	Preparation over. AI is active!
-[备战时间] 保护期结束（%.0f 秒），AI 恢复行动	[Preparation] Ended after %.0f seconds. AI resumed.
+防御准备期结束，AI 开始行动！	Preparation over. AI is active!
+[备战时间] 防御准备期结束（%.0f 秒），AI 恢复行动	[Preparation] Ended after %.0f seconds. AI resumed.
 [备战时间] 起始票数：%s	[Preparation] Starting tickets: %s
 [备战时间] 玩家开局补给：%d	[Preparation] Player starting supply: %d
 请在遭遇战对局中使用	Available during a skirmish
@@ -192,7 +192,7 @@ F8 打开单人修改器	F8 opens the Solo Trainer
 已揭开本局迷雾	Fog of war revealed
 已向原小队补入 %d 名步兵	Returned %d infantry to their squads
 己方存活步兵小队没有缺员	All surviving infantry squads are full
-[备战时间] 保护期开始：AI 暂停 %.1f 分钟	[Preparation] AI held for %.1f minutes
+[备战时间] 防御准备期开始：AI 暂停 %.1f 分钟	[Preparation] AI held for %.1f minutes
 [备战时间] 反攻奖励：第 %d 方 AI +%d 补给，+%d 人力	[Preparation] AI side %d bonus: +%d supply, +%d manpower
 Defilade 单人修改器  v%s	Defilade Solo Trainer  v%s
 备战	Preparation
@@ -219,7 +219,7 @@ Defilade 单人修改器  v%s	Defilade Solo Trainer  v%s
 己方已下单的部队免等待，仍按原规则扣费并从生产设施出场	Queued units skip training time, keep their stock costs, and deploy from production facilities.
 召唤兵种	Spawn Infantry
 召唤载具	Spawn Vehicle
-在己方出生区附近免费召唤，支持双方装备。	Spawn units from either faction near your starting area at no cost.
+在你的席位基地附近免费召唤，增援归本席指挥。	Reinforcements spawn free near your headquarters, under your seat’s command.
 开局数值在下一局生效。按 F8 关闭。	Starting values apply next match. Press F8 to close.
 本 mod 免费分享，禁止倒卖。如果你是付费获得的，请举报卖家。	This mod is free to share. Resale is prohibited.
 作者：香草的萌物主  欢迎关注	By VannilaCat
@@ -227,7 +227,7 @@ Defilade 单人修改器  v%s	Defilade Solo Trainer  v%s
 恢复默认	Restore Defaults
 保存	Save
 已召唤 	Spawned 
-AI 保护期：还有 %d:%02d	AI preparation: %d:%02d left
+防御准备期：还有 %d:%02d	Defense Prep: %d:%02d left
 步枪兵	Rifleman
 机枪手	Machine Gunner
 精确射手	Designated Marksman
@@ -405,9 +405,9 @@ AI 限制	AI Restrictions
 [可靠登车] 已加载：修复步兵登车与登直升机。	[Reliable Boarding] Loaded: fixed infantry vehicle and helicopter boarding.
 [可靠攻击] 已加载：修复步兵与载具右键敌军误判为移动。	[Reliable Attack] Loaded: fixed infantry and vehicle right-click attack misfiring as move.
 保留地形和日照阴影，关闭车辙与中小弹坑，1 分钟自动清理尸体	Full terrain and sun shadows, no vehicle ruts or small/medium craters, 1-min corpse cleanup
+大型对局优化：简化远景步兵和植被阴影，降低特效和 3D 分辨率，保留烟幕遮蔽	Large battles: simpler distant infantry, reduced foliage shadows, effects and 3D resolution. Smoke cover stays active.
 [防空反导] 已加载：防空导弹车与自行高炮可拦截敌方飞毛腿/东风-11 战术导弹。	[AA Missile Defence] Loaded: SAMs and SPAAGs can intercept enemy Scud/DF-11 tactical missiles.
 防空系统成功拦截敌方战术导弹！	Air defence intercepted an enemy tactical missile!
-
 [基地禁建区] 已加载：基地与前哨外围保留出兵与补给通道。	[Base No-Build Zone] Loaded: keeps spawn and supply clearance around bases and outposts.
 距离基地/前哨过近，请留出出兵通道	Too close to a base or outpost — leave room for unit spawns
 无限火力（弹药不消耗）	Infinite Firepower (Unlimited Ammo)
@@ -441,3 +441,206 @@ AI 限制	AI Restrictions
 该 AI 席位的进攻与扩建积极性	Aggression & expansion priority for this AI seat
 该 AI 席位的补给倍率（%）	Supply multiplier (%) for this AI seat
 限制该 AI 席位的新载具与直升机（保留补给车）	Blocks new vehicles and helicopters for this AI seat (keeps supply trucks)
+修改器 (F8)	Trainer (F8)
+打开/关闭单人修改器（快捷键 F8 或 Ctrl+M）	Toggle Solo Trainer (F8 or Ctrl+M)
+联机大厅 (F10)	LAN Lobby (F10)
+打开/隐藏联机大厅（快捷键 F10 或 Ctrl+L）	Toggle LAN Lobby (F10 or Ctrl+L)
+[联机大厅] 主菜单按 F10 或点击界面按钮打开。	[LAN Lobby] Press F10 or click the on-screen button in the main menu.
+全单位不消耗弹药（步兵+载具+火炮+直升机）	All Owned Units Infinite Ammo (Infantry + Vehicles + Arty + Helis)
+所有己方步兵、坦克主炮、步战车机炮与反坦克导弹、火炮、火箭炮、防空、直升机与主动防御实时保持满弹不消耗	All friendly infantry, tanks, IFVs, artillery, rockets, AA, helicopters and APS stay full with zero ammo consumption
+[载具维护] 已加载：按 Alt+右键 或点击界面按钮派工兵修车/补驾驶员（与普通右键上车彻底分离）。	[Vehicle Service] Loaded: Alt+Right-Click or click button to send engineers to repair/crew (separate from boarding).
+维修/补员 (Alt+右键)	Repair / Crew (Alt+RMB)
+点击后左键/右键受损或缺驾驶员的己方载具，或直接按住 Alt + 右键载具	Click then LMB/RMB a damaged or driverless friendly vehicle, or hold Alt+RMB on it
+点击目标载具 · Esc 取消	Click Target Vehicle · Esc Cancel
+未选中己方载具	No friendly vehicle under cursor
+该载具状态完好，无需维修	Vehicle is intact and needs no service
+已派 %d 名工兵前往维修/补员	Dispatched %d engineer(s) to repair/crew
+[界面增强] 已加载：按 F1 或点击按钮查看全部快捷键，按 Alt+F11 切换无边框全屏。	[UI Tools] Loaded: press F1 for all hotkeys, Alt+F11 for Borderless Fullscreen.
+快捷键 (F1)	Hotkeys (F1)
+查看所有游戏与整合包快捷键，并切换无边框全屏（F1 / Alt+F11）	View all game & modpack hotkeys and toggle Borderless Fullscreen (F1 / Alt+F11)
+游戏内快捷键总览与显示设置	In-Game Hotkeys & Display Settings
+关闭 (F1 / Esc)	Close (F1 / Esc)
+整合包核心功能	Mod Pack Core Hotkeys
+打开 / 关闭本快捷键总览与无边框设置面板	Toggle this hotkeys overview & borderless settings panel
+打开 / 关闭单人修改器（或点击顶部「修改器」按钮）	Toggle Solo Trainer (or click top Trainer button)
+主菜单打开 / 隐藏联机大厅（或点击「联机大厅」按钮）	Toggle LAN Lobby in main menu (or click LAN Lobby button)
+打开 / 关闭中国装甲载具 3D 预览画廊	Toggle China Armor 3D Preview Gallery
+一键切换「无边框全屏」与原版窗口/全屏模式	Toggle Borderless Fullscreen vs standard window/fullscreen
+战场沙盒入口	Battlefield Sandbox
+主菜单与单人遭遇战选图页均可直接进入沙盒	Accessible from both Main Menu and Skirmish Map Picker
+战斗与载具增强操作	Combat & Vehicle Enhancements
+右键敌军	RMB Enemy
+可靠右键攻击（修复步兵/载具右键误判为移动）	Reliable right-click attack (prevents accidental move orders)
+右键己方运输车/直升机	RMB Transport / Heli
+可靠登车 / 登机（含反坦克导弹/迫击炮武器组自动收起）	Reliable boarding (auto-packs ATGM/mortar weapon teams)
+Alt + 右键己方载具	Alt + RMB Vehicle
+派工兵维修受损载具/直升机或补充驾驶员（与上车分离）	Send engineers to repair vehicle/heli or replace driver
+按住 R + 右键	Hold R + RMB
+装甲载具强制倒车撤离，保持正面装甲迎敌	Force armoured vehicle reverse keeping front armour to enemy
+选中火炮 → 烟幕射击	Artillery → Smoke Barrage
+榴弹炮/火箭炮指定落点发射三联烟幕墙（Esc 取消）	Fire 3-puff tactical smoke barrage from howitzer/Grad (Esc cancel)
+基地红色缓冲圈	Base Clearance Ring
+建造模式自动显示基地/前哨禁建区，防堵门卡死	Shows no-build clearance ring around bases/FOBs while building
+视角与战场显示	Camera & Viewport
+W / A / S / D 或方向键	W/A/S/D or Arrows
+平移战场视角	Pan battlefield camera
+鼠标滚轮	Mouse Wheel
+缩放镜头远近	Zoom camera in / out
+按住中键拖动 / Q / E	MMB Drag / Q / E
+旋转战场视角方向	Rotate battlefield camera
+Space（空格）	Space
+单人模式战术暂停 / 继续	Tactical pause / resume in singleplayer
+切换建筑楼层剖视 / 透视视角	Toggle building floor cutaway view
+取消当前建造/瞄准命令，或打开暂停菜单	Cancel current order/build mode or open pause menu
+部队编队与常用指令	Selection & Unit Orders
+左键 / 左键框选	LMB / Box Drag
+选中单个或多个己方单位	Select single or multiple friendly units
+Shift + 左键	Shift + LMB
+向当前选中编队加选或减选单位	Add / remove units from current selection
+将当前选中部队保存为对应数字编队	Assign selection to control group 1–9
+1 ~ 9（双击聚焦）	1–9 (Double-tap Focus)
+快速选中编队，连续按两次将镜头移至编队	Select control group; double-tap to focus camera
+Shift + 右键	Shift + RMB
+追加路径点 / 队列移动指令	Queue movement waypoints
+快捷进入建造 / 停止当前行动 / 卸载载具步兵	Build mode / Stop action / Unload carried infantry
+无边框全屏：已开启 (Alt+F11)	Borderless Fullscreen: ON (Alt+F11)
+无边框全屏：关闭 (Alt+F11)	Borderless Fullscreen: OFF (Alt+F11)
+已切换为无边框全屏模式（Alt+F11 可切回）	Switched to Borderless Fullscreen (Alt+F11 to revert)
+已恢复标准窗口/全屏模式	Restored standard window / fullscreen mode
+步兵班（整编小队）	Rifle Squad (Full)
+机枪组（整编小队）	MG Team (Full)
+反坦克组（整编小队）	AT Team (Full)
+侦察组（整编小队）	Recon Squad (Full)
+工兵组（整编小队）	Engineer Squad (Full)
+便携防空小组（整编小队）	MANPADS Team (Full)
+迫击炮组（整编小队）	Mortar Team (Full)
+双人狙击组（整编小队）	Sniper Pair (Full)
+反坦克导弹组（整编小队）	ATGM Team (Full)
+支援班（整编小队）	Support Squad (Full)
+特种部队（整编小队）	Special Forces (Full)
+医疗后送小组（2人）	Medevac Team (2)
+无人机操作组（2人）	Drone Team (2)
+%s · %d人	%s · %d men
+本局关闭了无人机，无法召唤无人机操作组	Drones are disabled in this match
+召唤小队	Summon Squad
+[联机大厅] 可选修复未能应用：	[LAN Lobby] Optional patch could not be applied:
+迅速推进	Rapid advance
+纯电脑阵营难度	AI-only team difficulty
+原版 AI	Original AI
+入门	Recruit
+常规	Regular
+老练	Veteran
+专家	Expert
+已开启多人作弊器功能	Multiplayer cheats enabled
+出生基地血量倍率	Starting base HP multiplier
+多人修改器（F8）	Multiplayer trainer (F8)
+多人修改器 · 当前席位	Multiplayer trainer · Your seat
+补给 +500	Supply +500
+人力 +10	Manpower +10
+修复本席载具	Repair your vehicles
+治疗本席步兵	Heal your infantry
+此房间未开启多人修改器	Multiplayer cheats are disabled in this room
+隐藏	Hide
+修理	Repair
+登车	Board
+掩护	Take cover
+下车	Disembark
+直-20运输直升机	Z-20 transport helicopter
+每波兵力增幅（%）	Strength increase per wave (%)
+每波每席补给	Supply per enemy slot per wave
+每波每席人力	Manpower per enemy slot per wave
+集结规模（%）	Assembly threshold (%)
+敌军补给收入（%）	Enemy supply income (%)
+敌军生产与部署速度（%）	Enemy production and deployment speed (%)
+准备期结束补给	Supply at end of preparation
+准备期结束人力	Manpower at end of preparation
+合作 PvE 敌军攻势	Co-op PvE enemy waves
+启用敌军波次	Enable enemy waves
+普通	Standard
+装甲加强	Armour focus
+合成化精锐	Elite combined arms
+敌军采购倾向	Enemy procurement preference
+第 %d 波敌军攻势 · 集结强度 +%d%%	Enemy wave %d · assembly strength +%d%%
+中国装备目录，独立型号与采购价。	Chinese vehicle catalog with independent models and purchase prices.
+隐藏修改器按钮 (F8)	Hide trainer button (F8)
+隐藏快捷键按钮 (F1)	Hide shortcuts button (F1)
+改进原版	Enhanced original
+敌军指挥 AI	Enemy commander AI
+默认	Default
+优先反步	Prefer infantry
+优先反载具	Prefer vehicles
+混合优先级	Mixed priorities
+火箭弹	Rockets
+该电脑席位的指挥模式	Commander for this AI seat
+原生分辨率，保留远景轮廓，精简阴影和装饰特效	Native resolution, crisp distant silhouettes, reduced shadows and cosmetic effects.
+城镇与战壕	Towns And Trenches
+雪地农场	Snow Farms
+城市突击	City Assault
+前线突击	Frontline Assault
+秋季战场	Autumn
+随机地图生成器	Map Generator
+苏式城市	Soviet City
+工业城镇	Industrial Town
+城市与工区	City And Works
+步兵城区	Infantry City
+沙漠	Desert
+沙漠河谷	Desert River
+首都	The Capital
+写实秋季	Realistic Autumn
+进入观战席	Take an observer seat
+允许观战	Allow Spectators
+房主已关闭观战	The host disabled spectating
+观战席 %d/%d  %s	Observers %d/%d  %s
+每次选择都会为这场对局随机生成一张地图。	Select to roll a new map for this match.
+
+大规模交火调度（实验）	Large-battle simulation (experimental)
+全房间使用 20 Hz 物理模拟，每帧最多一步。适合交火时严重掉帧的房间，每个物理步代表 50 毫秒，快速移动的单位可能受影响。	Use 20 Hz physics and at most one step per frame for this room. Intended for severe combat frame drops. Each physics step represents 50 ms and may affect fast-moving units.
+
+双 30 毫米机炮	Twin 30 mm Autocannons
+曲射榴弹发射器	Indirect Grenade Launchers
+
+BMPT 需要先建成研究所	BMPT requires a completed Research Lab
+
+载具图鉴	Vehicle Codex
+载具图鉴尚未安装。	The vehicle codex is not installed yet.
+战术标点	Tactical Ping
+战术标点 · 对局中按 Ctrl + 鼠标中键	Tactical ping in battle: Ctrl + middle-click
+受损前线基地	Forward Base Ruins
+重建需要选中挖掘机	Select an excavator to rebuild
+对移动车辆	Moving armour
+对静止车辆	Stationary armour
+中心城区-自制	Central City - Community
+钢铁长廊 21:9-自制	Steel Corridor 21:9 - Community
+双河-自制	Twin Rivers - Community
+双河（大）-自制	Twin Rivers (Large) - Community
+双河（超大）-自制	Twin Rivers (Extra Large) - Community
+沙漠平原-自制	Desert Plain - Community
+雪地村落-自制	Snow Village - Community
+超级大	Super Large
+约 %.2f 公里见方	About %.2f km across
+全单位（正常）	All units (standard)
+不出载具	No combat vehicles
+暖色方固定补给收入	Warm side supply income
+冷色方固定补给收入	Cool side supply income
+两队模式下的运输补给收入倍率。仍受每席补给上限限制。	Supply delivery multiplier for two-sided modes. The per-seat cap still applies.
+召唤给自己	Summon for my side
+召唤给敌军	Summon for enemy AI
+在所选一方的基地附近免费召唤，由该方指挥。	Spawn reinforcements near the selected side's base, under its command.
+找不到可召唤的敌军基地	No eligible enemy base to spawn near
+不采购作战载具、运兵车或飞机。保留补给与工程车辆。	Disables combat vehicles, troop transports and aircraft. Supply and engineering vehicles remain available.
+观战 · 自动准备	Spectating · Auto-ready
+已进入观战席，等待房主开始。	Spectating. Waiting for the host to start.
+MOD 作者：香草的萌物主	Mod author: VannilaCat
+哔哩哔哩主页	Bilibili profile
+原游戏版权归原作者所有。MOD 社区原创部分随包提供源码，免费非商业使用。第三方素材版权归各自权利人。	The original game belongs to its creators. Community mod source is included and free for non-commercial use. Third-party assets belong to their respective owners.
+本 MOD 整合包已开源 · GitHub 项目主页	Community mod pack source · GitHub repository
+M142 海马斯	M142 HIMARS
+铠甲-S1 弹炮防空车	Pantsir-S1 air defence vehicle
+
+D-30 牵引榴弹炮	D-30 Towed Howitzer
+PvP 中，落后方的补给运输收入按「票差 ÷ 领先方票数」增加，最高 +50%。	In PvP, the trailing side gets extra supply income equal to the ticket deficit divided by the leader’s tickets, capped at +50%.
+高炮自动索敌	AA gun auto acquisition
+高炮对空上限	AA gun engagement limit
+导弹自动索敌	SAM auto acquisition
+防空导弹上限	SAM engagement limit
+反坦克导弹	ATGM

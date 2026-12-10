@@ -6,7 +6,9 @@ extends Node
 const CHECK_INTERVAL := 0.20
 const GROUND_EMBARK_GAP := 5.8
 const GROUND_EMBARK_STUCK_S := 0.9
-const GROUND_MAX_SPEED := 1.4
+const GROUND_MAX_SPEED := 1.2
+const BOARD_HOLD_GAP := 12.0
+const REBOARD_TIMEOUT := 28.0
 const HELI_GROUND_RADIUS := 8.5
 const HELI_GROUND_STUCK_S := 0.7
 const HELI_ROPE_RADIUS := 7.5
@@ -14,9 +16,6 @@ const HELI_ROPE_STUCK_S := 0.9
 const HELI_ROPE_FALLBACK_S := 5.5
 const RESEND_STUCK_S := 1.0
 const WALK_IN_STUCK_S := 4.5
-const PICK_GROUND_PX := 72.0
-const PICK_HELI_PX := 96.0
-const PICK_RECT_PAD := 18.0
 const CLIMB_FOLLOW := 4.0
 const CLIMB_PER_ROPE := 2
 
@@ -29,7 +28,15 @@ var _next := 0.0
 var _stall := {}      # soldier_id -> [bay_id, since_t, last_pos]
 var _rope_wait := {}  # soldier_id -> [bay_id, since_t]
 var _walk_wait := {}  # soldier_id -> [bay_id, since_t]
+var _pending_reboard := {} # Soldier -> [weak bay, last explicit order serial, roof request, expiry]
 var _compat := false
+var _actions := PopupMenu.new()
+var _action_hull: Node3D
+var _action_command: Node
+var _action_men: Array
+var _walk: Script
+var _brain: Script
+var _tick_crew: Script
 
 
 func _ready() -> void:
@@ -39,6 +46,7 @@ func _ready() -> void:
 	if build == null:
 		return
 	_net = load("res://scripts/core/net.gd") as Script
+	_tick_crew = load("res://scripts/core/tick_crew.gd") as Script
 	_repair_jobs = load("res://scripts/logistics/repair_jobs.gd") as Script
 	var vehicle := load("res://scripts/vehicles/vehicle.gd") as Script
 	if null in [_net, _repair_jobs, vehicle]:
@@ -52,6 +60,15 @@ func _ready() -> void:
 	else:
 		_hull_sizes = []
 	_compat = true
+	Engine.set_meta("community_pack_weapon_team", _pack_weapon_team)
+	Engine.set_meta("community_board_walk", _walk_to_reserved_seat)
+	Engine.set_meta("community_queue_reboard", _queue_reboard)
+	Engine.set_meta("community_prepare_board", _prepare_board)
+	Engine.set_meta("community_clear_board", _clear_board_state)
+	_walk = load("res://scripts/ai/hull_walk.gd")
+	_brain = load("res://scripts/ai/soldier_brain.gd")
+	add_child(_actions)
+	_actions.id_pressed.connect(_choose_action)
 	set_physics_process(true)
 	set_process_input(true)
 	print("[可靠登车] 已加载：修复步兵登车与登直升机。")
@@ -85,97 +102,253 @@ func _input(event: InputEvent) -> void:
 		return
 	command.call(&"_prune_selection")
 	var men: Array = command.get("selected_men")
-	if men.is_empty():
-		return
-	var hull := _pick_friendly_transport(game, command)
+	var hull := _pick_friendly_transport(game, command, event.position)
 	if not is_instance_valid(hull):
 		return
-	# 若全部选中的是工兵且点击的是受损/缺驾驶员的地面载具，让给载具维护 MOD 处理维修
-	if hull.get("heli") == null and _all_engineers_for_service(men, hull):
-		return
+	if men.is_empty():
+		if not hull in command.get("selected_vehicles") or hull.get("bay") == null or int(hull.get("bay").call("aboard")) == 0:
+			return
+	_offer_actions(command, hull)
+	get_viewport().set_input_as_handled()
+
+func _offer_actions(command: Node, hull: Node3D) -> void:
+	_action_hull = hull
+	_action_command = command
+	_action_men = (command.get("selected_men") as Array).duplicate()
 	var bay: Node = hull.get("bay")
-	if not is_instance_valid(bay) or int(bay.call(&"free_seats")) <= 0:
+	_actions.clear()
+	for caption: String in ["隐藏", "修理", "登车", "掩护"]:
+		_actions.add_item(caption)
+	var ambush := int(_brain.get_script_constant_map().Stance.AMBUSH)
+	_actions.set_item_disabled(0, (command.call("held_recons") as Array).is_empty() and not _brain.call("stance_allowed", ambush, command.get("team")))
+	_actions.set_item_disabled(1, not _repair_jobs.call("needs", hull))
+	_actions.set_item_disabled(2, not _can_request_board(bay, _action_men))
+	_actions.set_item_disabled(3, not _walk.call("can_cover", hull))
+	if _action_men.is_empty():
+		for i in 4: _actions.set_item_disabled(i, true)
+	if bay != null and int(bay.call("aboard")) > 0:
+		_actions.add_item("下车")
+	_actions.reset_size()
+	_actions.popup_on_parent(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
+
+func _choose_action(id: int) -> void:
+	var command := _action_command
+	var hull := _action_hull
+	var game := _battle()
+	if game == null or game.get("command") != command or not is_instance_valid(hull) or hull.get("dead") or hull.get("team") != command.get("team"):
 		return
-	# 直接调用原版 _load（单人直接生效，联机客户端自动走 _net_send("_load", [hull])）
-	if bool(command.call(&"_load", hull)):
-		command.call(&"_say", 0)
-		get_viewport().set_input_as_handled()
+	command.call("_prune_selection")
+	if _action_men != command.get("selected_men"):
+		return
+	match id:
+		0:
+			if not (command.call("held_recons") as Array).is_empty():
+				command.call("recon_order", true)
+			else:
+				var rear := hull.global_position + hull.global_basis.z.normalized() * 6.0
+				if _net.call("puppet"):
+					command.call("_net_send", "_order_secure", [rear, 6.0, null, true])
+				else:
+					command.call("_order_secure", rear, 6.0, null, true)
+		1: command.call("_repair_order", hull)
+		2:
+			var bay: Node = hull.get("bay")
+			if _can_request_board(bay, _action_men):
+				if command.call("_load", hull):
+					command.call("_say", 0)
+		3: command.call("_cover_hull", hull)
+		4: command.call("_unload", hull)
 
 
-func _all_engineers_for_service(men: Array, hull: Node3D) -> bool:
-	var damaged: bool = bool(hull.call(&"gear_damaged")) or bool(_repair_jobs.call(&"needs", hull))
-	var crew: Node = hull.get("crew")
-	var wants_driver: bool = is_instance_valid(crew) and bool(crew.call(&"wants", 0))
-	if not damaged and not wants_driver:
+func _can_request_board(bay: Node, men: Array) -> bool:
+	if not is_instance_valid(bay):
 		return false
+	if int(bay.call("free_seats")) > 0:
+		return true
 	for brain in men:
-		if not is_instance_valid(brain):
-			return false
-		var body: Node3D = brain.get("body")
-		if not _on_foot(body, int(hull.get("team"))) or not _same_seat(hull, body):
-			return false
-		var cls: Object = body.get("cls")
-		if cls == null or not bool(cls.get("repairs")):
-			return false
+		var body: Node = brain.get("body")
+		if is_instance_valid(body) and (_leaving_same_bay(bay, body) or bay.get("claimed").has(body)):
+			return true
+	return false
+
+
+static func _leaving_same_bay(bay: Node, body: Node) -> bool:
+	var hull: Node = bay.get("vehicle")
+	if (not is_instance_valid(hull) or body.get("carrier") != hull or hull.get("dead")
+			or body.get("dead") or body.get("downed") or body.get("surrendered")
+			or body.get("team") != hull.get("team")):
+		return false
+	if hull.get("net_puppet"):
+		return not body.call("stowed")
+	return (not bay.call("seated", body) and not bay.get("_climbers").has(body)
+		and not bay.get("_walk_in").has(body) and not bay.get("_after").has(body))
+
+
+func _queue_reboard(bay: Node, body: Node, _yields: bool, on_top: bool) -> bool:
+	if not is_instance_valid(body) or not _leaving_same_bay(bay, body):
+		return false
+	var brain: Node = body.get("brain")
+	if not is_instance_valid(brain):
+		return false
+	_pending_reboard[body] = [weakref(bay), int(brain.get("direct_serial")), on_top, _clock + REBOARD_TIMEOUT]
 	return true
 
 
-func _pick_friendly_transport(game: Node, command: Node) -> Node3D:
+func _tick_reboards() -> void:
+	for body in _pending_reboard.keys():
+		var entry: Array = _pending_reboard[body]
+		var bay: Node = entry[0].get_ref()
+		if not is_instance_valid(body) or not is_instance_valid(bay) or _clock >= float(entry[3]):
+			_pending_reboard.erase(body)
+			continue
+		var brain: Node = body.get("brain")
+		var hull: Node = bay.get("vehicle")
+		if (not is_instance_valid(hull) or hull.get("dead") or body.get("dead") or body.get("downed")
+				or body.get("surrendered") or not is_instance_valid(brain)
+				or int(brain.get("direct_serial")) != int(entry[1])):
+			_pending_reboard.erase(body)
+			continue
+		if _leaving_same_bay(bay, body):
+			continue
+		if not _on_foot(body, int(hull.get("team"))):
+			_pending_reboard.erase(body)
+		elif bay.call("order_aboard", body, true, true, bool(entry[2])):
+			_pending_reboard.erase(body)
+
+
+func _prepare_board(bay: Node, body: Node3D, direct: bool, yields: bool) -> void:
+	var previous: Variant = body.get_meta("boarding", false)
+	if previous is Object and is_instance_valid(previous) and previous != bay:
+		previous.call("let_go", body)
+	var claims: Dictionary = bay.get("claimed")
+	if not direct or not claims.has(body):
+		return
+	var claim: Array = claims[body]
+	var was_direct := bool(claim[2])
+	var yielded: bool = bay.get("_yields").has(body) and bay.call("_his_since", body)
+	claim[2] = true
+	body.set_meta("boarding", bay)
+	body.remove_meta("community_board_route_at")
+	if not was_direct or yielded:
+		bay.call("_send_board", body, bay.call("_board_reach", body, bool(claim[0])), true)
+	if yields:
+		var brain: Node = body.get("brain")
+		if is_instance_valid(brain):
+			bay.get("_yields")[body] = [int(brain.get("direct_serial")), SimClock.ms()]
+
+
+func _clear_board_state(bay: Node, body: Variant) -> void:
+	if not is_instance_valid(body):
+		return
+	var exception: Variant = body.get_meta("community_board_collision", false)
+	if exception is WeakRef:
+		var hull: Node = exception.get_ref()
+		if not is_instance_valid(hull) or hull == bay.get("vehicle"):
+			if is_instance_valid(hull):
+				body.remove_collision_exception_with(hull)
+			body.remove_meta("community_board_collision")
+	if body.get_meta("boarding", false) == bay:
+		body.remove_meta("boarding")
+		body.remove_meta("community_board_route_at")
+	bay.get("_spot_sent").erase(body)
+
+
+# Called by the authoritative bay once it accepts a fresh seat reservation.
+func _pack_weapon_team(body: Node3D) -> void:
+	for field: StringName in [&"atgm_team", &"mortar_team"]:
+		var unit: Object = body.get(field)
+		if not is_instance_valid(unit):
+			continue
+		for member: StringName in [&"no1", &"no2"]:
+			var other: Node = unit.get(member)
+			if is_instance_valid(other) and other != body:
+				var bay: Node = other.get_meta("boarding", null) if other.has_meta("boarding") else null
+				if other.get("carrier") != null or (is_instance_valid(bay) and bay.get("claimed").has(other)):
+					return
+		unit.call("dismantle")
+
+
+# Player-directed seat reservations take precedence over automatic combat cover.
+# Native pathfinding and movement remain responsible for obstacles and terrain.
+func _walk_to_reserved_seat(brain: Node) -> bool:
+	var body: Node3D = brain.get("body")
+	if not is_instance_valid(body) or not body.has_meta("boarding"):
+		return false
+	var bay: Node = body.get_meta("boarding")
+	if not _has_direct_claim(body, bay):
+		return false
+	var last: float = body.get_meta("community_board_route_at", -2.0)
+	if _clock - last >= 0.65:
+		# TacticalMap's coarse search uses shared scratch data. Follow the
+		# stock brain's path scheduler and do the search after workers join.
+		if int(_tick_crew.get("phase")) != 0:
+			_tick_crew.call("note", _route_to_boarding.bind(brain, bay))
+		else:
+			_route_to_boarding(brain, bay)
+	return true
+
+
+func _has_direct_claim(body: Node3D, bay: Node) -> bool:
+	if not is_instance_valid(body) or not is_instance_valid(bay) or not _on_foot(body, int(body.get("team"))) or body.call("blast_helpless"):
+		return false
+	var claim: Array = bay.get("claimed").get(body, [])
+	if claim.size() < 3 or not bool(claim[2]):
+		return false
+	return not (bay.get("_yields").has(body) and bay.call("_his_since", body))
+
+
+func _route_to_boarding(brain: Node, bay: Node) -> void:
+	if not is_instance_valid(brain) or not is_instance_valid(bay):
+		return
+	var body: Node3D = brain.get("body")
+	if not is_instance_valid(body) or not body.has_meta("boarding") or body.get_meta("boarding") != bay:
+		return
+	if not _has_direct_claim(body, bay):
+		return
+	var last: float = body.get_meta("community_board_route_at", -2.0)
+	if _clock - last < 0.65:
+		return
+	var claim: Array = bay.get("claimed")[body]
+	var goal: Vector3 = bay.call("_board_reach", body, bool(claim[0]))
+	if not goal.is_finite():
+		return
+	if not body.call("is_moving") or goal.distance_squared_to(brain.get("_path_goal")) > 4.0:
+		body.set_meta("community_board_route_at", _clock)
+		brain.call("errand_path", goal, 3.4)
+
+
+func _exit_tree() -> void:
+	for key: String in ["community_queue_reboard", "community_prepare_board", "community_clear_board"]:
+		Engine.remove_meta(key)
+	if Engine.get_meta("community_board_walk", Callable()) == _walk_to_reserved_seat:
+		Engine.remove_meta("community_board_walk")
+	if Engine.get_meta("community_pack_weapon_team", Callable()) == _pack_weapon_team:
+		Engine.remove_meta("community_pack_weapon_team")
+
+
+func _pick_friendly_transport(game: Node, command: Node, pixel: Vector2) -> Node3D:
 	var cam: Camera3D = game.call(&"view_camera")
 	if cam == null:
 		return null
-	var mp: Vector2 = command.call(&"pointer")
-	var my_team: int = int(command.get("team"))
-	var my_vehicles: Array = command.call(&"my_vehicles")
-	var best: Node3D = null
-	var best_score := INF
-	for v in my_vehicles:
-		if not is_instance_valid(v) or v.get("dead") or int(v.get("team")) != my_team:
+	var origin := cam.project_ray_origin(pixel)
+	var ray := cam.project_ray_normal(pixel)
+	var team := int(command.get("team"))
+	var best: Node3D
+	var nearest := INF
+	for hull: Node3D in game.get("vehicles"):
+		if not is_instance_valid(hull) or hull.get("dead") or int(hull.get("team")) != team or not hull.is_visible_in_tree():
 			continue
-		var bay: Node = v.get("bay")
-		if not is_instance_valid(bay) or int(bay.call(&"free_seats")) <= 0:
-			continue
-		var is_heli: bool = v.get("heli") != null
-		var rect := _projected_hull_rect(cam, v, is_heli)
-		if rect.size == Vector2.ZERO:
-			continue
-		var expanded := rect.grow(PICK_RECT_PAD)
-		var center_p: Vector3 = v.global_position + Vector3.UP * (1.8 if is_heli else 1.2)
-		if cam.is_position_behind(center_p):
-			continue
-		var screen_c := cam.unproject_position(center_p)
-		var d := screen_c.distance_to(mp)
-		var max_d := PICK_HELI_PX if is_heli else PICK_GROUND_PX
-		if expanded.has_point(mp) or d <= max_d:
-			var score := d * (0.6 if expanded.has_point(mp) else 1.0)
-			if score < best_score:
-				best_score = score
-				best = v
+		var kind := int(hull.get("kind"))
+		var size: Vector3 = _hull_sizes[kind] if kind >= 0 and kind < _hull_sizes.size() else Vector3(3.0, 2.5, 6.0)
+		var bounds := AABB(Vector3(-0.5 * size.x, 0, -0.5 * size.z), size)
+		var local_ray := hull.global_transform.basis.inverse() * ray
+		var hit: Variant = bounds.intersects_ray(hull.to_local(origin), local_ray)
+		if hit is Vector3:
+			var distance := origin.distance_squared_to(hull.to_global(hit))
+			if distance < nearest:
+				best = hull
+				nearest = distance
 	return best
-
-
-func _projected_hull_rect(cam: Camera3D, v: Node3D, is_heli: bool) -> Rect2:
-	var kind := int(v.get("kind"))
-	var box: Vector3 = _hull_sizes[kind] if kind >= 0 and kind < _hull_sizes.size() else Vector3(3.0, 2.5, 6.0)
-	var hx := box.x * (0.75 if is_heli else 0.55)
-	var hy := box.y * (0.95 if is_heli else 0.85)
-	var hz := box.z * (0.75 if is_heli else 0.55)
-	var xf := v.global_transform
-	var has_any := false
-	var r := Rect2()
-	for sx in [-1.0, 1.0]:
-		for sy in [0.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				var world_p := xf * Vector3(sx * hx, sy * hy, sz * hz)
-				if cam.is_position_behind(world_p):
-					continue
-				var sp := cam.unproject_position(world_p)
-				if not has_any:
-					r = Rect2(sp, Vector2.ZERO)
-					has_any = true
-				else:
-					r = r.expand(sp)
-	return r if has_any else Rect2()
 
 
 func _physics_process(delta: float) -> void:
@@ -187,6 +360,7 @@ func _physics_process(delta: float) -> void:
 		_stall.clear()
 		_rope_wait.clear()
 		_walk_wait.clear()
+		_pending_reboard.clear()
 		_clock = 0.0
 		_next = 0.0
 	if game == null:
@@ -195,6 +369,7 @@ func _physics_process(delta: float) -> void:
 	if _clock < _next:
 		return
 	_next = _clock + CHECK_INTERVAL
+	_tick_reboards()
 	var seen_stall := {}
 	var seen_rope := {}
 	var seen_walk := {}
@@ -206,6 +381,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		_tick_walk_in_rescue(hull, bay, seen_walk)
 		var claims: Dictionary = bay.get("claimed")
+		_update_ground_hold(hull, bay, claims)
 		if claims.is_empty():
 			continue
 		_tick_claims(hull, bay, claims, seen_stall, seen_rope)
@@ -218,6 +394,22 @@ func _physics_process(delta: float) -> void:
 	for id in _walk_wait.keys():
 		if not seen_walk.has(id):
 			_walk_wait.erase(id)
+
+
+func _update_ground_hold(hull: Node3D, bay: Node, claims: Dictionary) -> void:
+	if hull.get("heli") != null:
+		return
+	var hold: bool = not bay.get("_exit_queue").is_empty() or not bay.get("_walk_out").is_empty()
+	if not hold:
+		for body in claims:
+			if (_has_direct_claim(body, bay)
+					and _within_hull_gap(hull, body.global_position, BOARD_HOLD_GAP)):
+				hold = true
+				break
+	if hold:
+		hull.set_meta("community_transport_holding", true)
+	elif hull.has_meta("community_transport_holding"):
+		hull.remove_meta("community_transport_holding")
 
 
 func _tick_walk_in_rescue(hull: Node3D, bay: Node, seen_walk: Dictionary) -> void:
@@ -258,6 +450,8 @@ func _tick_claims(hull: Node3D, bay: Node, claims: Dictionary, seen_stall: Dicti
 		if not _on_foot(s, team):
 			continue
 		var c: Array = claims[s]
+		if c.size() < 3 or s.call("blast_helpless"):
+			continue
 		if yields != null and yields.has(s) and bool(bay.call(&"_his_since", s)):
 			continue
 		if s.has_meta(&"boarding") and s.get_meta(&"boarding") != bay:
@@ -279,8 +473,10 @@ func _tick_claims(hull: Node3D, bay: Node, claims: Dictionary, seen_stall: Dicti
 		var stuck_s := _clock - float(_stall[id][1])
 
 		# 靠近车体时解除与车体本身的碰撞，防止被车轮/装甲板/起落架卡住
-		if pos.distance_squared_to(hull.global_position) <= 64.0:
+		if (heli == null and pos.distance_squared_to(hull.global_position) <= 64.0
+				and not s.get_collision_exceptions().has(hull)):
 			s.add_collision_exception_with(hull)
+			s.set_meta("community_board_collision", weakref(hull))
 
 		if heli != null:
 			_tick_heli_claim(hull, heli, bay, s, id, stuck_s, seen_rope)
@@ -329,6 +525,11 @@ func _tick_heli_claim(hull: Node3D, heli: Node, bay: Node, s: Node3D, id: int, s
 		return
 
 	# 直升机在空中（悬停索降或正在飞来）
+	# An inbound request during an outbound rope operation is ignored by collect().
+	# Start pickup when the existing rope operation is done and explicit claims remain.
+	if (_has_direct_claim(s, bay) and not heli.get("_pickup")
+			and not heli.get("_rope_pending") and not bay.call("rope_active")):
+		bay.set("_pickup_dirty", true)
 	var rope_idx: int = int(bay.call(&"_rope_index", s))
 	var foot: Vector3 = bay.call(&"_rope_foot", rope_idx)
 	var foot_d := Vector2(pos.x - foot.x, pos.z - foot.z).length()
@@ -394,22 +595,8 @@ func _find_free_rope(bay: Node, preferred: int) -> int:
 	return -1
 
 
-func _try_embark(bay: Node, s: Node3D, top: bool) -> bool:
-	var hull: Node = bay.get("vehicle")
-	# 优先按预约位置（舱内或车顶），若该区域刚好满员则尝试另一区域
-	if bool(bay.call(&"embark", s, top, false)):
-		bay.call(&"let_go", s)
-		s.remove_meta(&"boarding")
-		if is_instance_valid(hull) and hull is PhysicsBody3D:
-			s.remove_collision_exception_with(hull)
-		return true
-	if bool(bay.call(&"embark", s, not top, false)):
-		bay.call(&"let_go", s)
-		s.remove_meta(&"boarding")
-		if is_instance_valid(hull) and hull is PhysicsBody3D:
-			s.remove_collision_exception_with(hull)
-		return true
-	return false
+func _try_embark(bay: Node, body: Node3D, top: bool) -> bool:
+	return bool(bay.call("embark", body, top, false))
 
 
 static func _on_foot(body: Node3D, team: int) -> bool:

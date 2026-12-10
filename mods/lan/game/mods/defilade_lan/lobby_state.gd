@@ -6,20 +6,49 @@ enum Message { IDENTITY, READY, SEAT, COLOUR, STATE, NAME, FACTION }
 enum Player { CONNECTING, UNREADY, READY }
 enum Slot { OPEN, COMPUTER, CLOSED }
 enum Mode { TWO_V_TWO, FOUR_WAY, THREE_V_THREE, FOUR_V_FOUR, FIVE_V_FIVE, SIX_WAY, EIGHT_WAY }
-enum Map { VILLAGE, CENTRAL_CITY, DESERT_TOWNS, VILLAGES, COUNTRYSIDE, RIVERS, CORRIDOR }
+enum Map { VILLAGE, CENTRAL_CITY, DESERT_TOWNS, VILLAGES, COUNTRYSIDE, RIVERS, CORRIDOR, TWIN, DESERT_PLAIN, SNOW_VILLAGE }
 enum Army { BLUE, RED, CHINA }
 
-const PREFIX := "DEFI_LOBBY_25:"
+const PREFIX := "DEFI_LOBBY_289_MAP3:"
 const HOST := 1
 const MAX_PLAYERS := 10
+const OBSERVERS := 4
+const WATCH := -2
+const WATCH_REQUEST := 254
 const MAX_TEAMS := 8
 const SEAT_LIMITS := [4, 4, 6, 8, 10, 6, 8]
-const RULE_COUNT := 18
+const ENEMY_AI_RULE := 18
+const SEAT_PREF_RULE := 19
+const BASE_HP_RULE := SEAT_PREF_RULE + 3 * MAX_PLAYERS
+const TRAINER_RULE := BASE_HP_RULE + 1
+const CADENCE_RULE := TRAINER_RULE + 1
+const PVE_RULE := CADENCE_RULE + 1
+# Values on the wire use whole percentages and resource points.
+const PVE_FIELDS := [
+	["每波兵力增幅（%）", 0, 50, 15, 5],
+	["每波每席补给", 0, 3000, 500, 100],
+	["每波每席人力", 0, 100, 10, 5],
+	["集结规模（%）", 50, 400, 100, 10],
+	["敌军补给收入（%）", 100, 400, 100, 10],
+	["敌军生产与部署速度（%）", 100, 250, 100, 10],
+	["准备期结束补给", 0, 3000, 500, 100],
+	["准备期结束人力", 0, 100, 10, 5],
+]
+const WAVE_BIAS_RULE := PVE_RULE + 9
+const OBSERVERS_RULE := WAVE_BIAS_RULE + 1
+const TEAM_INCOME_RULE := OBSERVERS_RULE + 1
+const RULE_COUNT := TEAM_INCOME_RULE + 2
+const TEAM_INCOME_DEFAULT := 100
+const TEAM_INCOME_MAX := 400
+const BASE_HP_CHOICES := [1, 2, 5, 10, 20]
 const MAP_SIZE_RULE := 0
 const LARGE := 2
 const EXTRA_LARGE := 3
+const SUPER_LARGE := 4
 const MODE_RULE := 6
 const UNIT_CAP_RULE := 7
+const STOCK_MAP_OFFSET := Map.CORRIDOR + 1
+const STOCK_MAP_COUNT := 19
 const MAP_RULE := 8
 const BASE_SPACING_RULE := 9
 const SUPPLY_LIMIT_RULE := 10
@@ -41,7 +70,7 @@ const MIN_UNIT_CAP := 1
 const MAX_UNIT_CAP := 999
 const COLOUR_COUNT := 10
 const AUTO_COLOUR := 255
-const DEFAULT_SLOTS := [Slot.OPEN, Slot.OPEN, Slot.COMPUTER, Slot.COMPUTER,
+const DEFAULT_SLOTS := [Slot.OPEN, Slot.OPEN, Slot.OPEN, Slot.OPEN,
 	Slot.CLOSED, Slot.CLOSED, Slot.CLOSED, Slot.CLOSED, Slot.CLOSED, Slot.CLOSED]
 const DEFAULT_FACTIONS := [0, 1, 0, 1, 0, 1, 0, 1]
 const FACTION_COUNT := Army.CHINA + 1
@@ -128,6 +157,8 @@ func _add_player(id: int) -> void:
 		if slots[i] == Slot.OPEN and occupant(i) == 0:
 			seat = i
 			break
+	if seat == -1 and observers_allowed() and observer_count() < OBSERVERS:
+		seat = WATCH
 	players[id] = {
 		"name": "", "state": Player.CONNECTING, "seat": seat,
 		"colour": free_colour(seat, mode, colours_in_use(0, seat)),
@@ -217,6 +248,11 @@ func sync_room(ids: Array[int], new_rules: PackedInt32Array) -> void:
 			changed = true
 	if changed:
 		rules = new_rules
+		if not observers_allowed():
+			for player: Dictionary in players.values():
+				if int(player.seat) == WATCH:
+					player.seat = -1
+					player.colour = AUTO_COLOUR
 		reset_ready()
 
 
@@ -238,7 +274,7 @@ func configure_slots(layout: int) -> void:
 	mode = layout
 	for seat in MAX_PLAYERS:
 		slots[seat] = Slot.CLOSED if seat >= player_limit(mode) else \
-			(Slot.OPEN if free_for_all(mode) or seat < side_size(mode) else Slot.COMPUTER)
+			(Slot.OPEN if mode == Mode.TWO_V_TWO or free_for_all(mode) or seat < side_size(mode) else Slot.COMPUTER)
 	ai_colours.fill(AUTO_COLOUR)
 	team_factions = PackedByteArray(DEFAULT_FACTIONS)
 	var occupied := PackedInt32Array()
@@ -255,7 +291,7 @@ func configure_slots(layout: int) -> void:
 			slots[seat] = Slot.OPEN
 	if free_for_all(mode):
 		for player: Dictionary in players.values():
-			if player.seat >= 0:
+			if player.seat != -1:
 				continue
 			for seat in player_limit(mode):
 				if not occupied.has(seat):
@@ -274,8 +310,8 @@ func reset_ready() -> void:
 	starting = false
 	revision += 1
 	for player: Dictionary in players.values():
-		if player.state == Player.READY:
-			player.state = Player.UNREADY
+		if player.state != Player.CONNECTING:
+			player.state = Player.READY if player.seat == WATCH else Player.UNREADY
 	_publish()
 
 
@@ -288,6 +324,16 @@ func begin_start() -> void:
 func local_peer() -> int:
 	return HOST if _owner else int(_session.get("my_id"))
 
+
+func observer_count() -> int:
+	var count := 0
+	for player: Dictionary in players.values():
+		if player.seat == WATCH: count += 1
+	return count
+
+
+func observers_allowed() -> bool:
+	return rules.size() != RULE_COUNT or rules[OBSERVERS_RULE] == 1
 
 func occupant(seat: int) -> int:
 	for id: int in players:
@@ -306,7 +352,7 @@ func can_choose() -> bool:
 
 
 func can_prepare() -> bool:
-	return can_choose() and players[local_peer()].seat >= 0
+	return can_choose() and players[local_peer()].seat >= 0 and players[local_peer()].state != Player.CONNECTING
 
 
 func is_ready(id: int) -> bool:
@@ -315,7 +361,7 @@ func is_ready(id: int) -> bool:
 
 func all_ready() -> bool:
 	for id: int in players:
-		if not is_ready(id) or int(players[id].seat) < 0:
+		if not is_ready(id) or int(players[id].seat) == -1:
 			return false
 	return revision > 0
 
@@ -338,7 +384,7 @@ func toggle_ready() -> void:
 
 func choose_seat(seat: int) -> void:
 	if can_choose():
-		_request(Message.SEAT, seat)
+		_request(Message.SEAT, WATCH_REQUEST if seat == WATCH else seat)
 
 
 func choose_colour(colour: int) -> void:
@@ -381,6 +427,8 @@ func _request(kind: Message, value: int) -> void:
 		var payload := _message(kind)
 		payload.put_u32(revision)
 		payload.put_u8(value)
+		if kind == Message.SEAT:
+			payload.put_u8(mode)
 		_pending_until = Time.get_ticks_msec() + REQUEST_TIMEOUT
 		_send_to_host(payload)
 		updated.emit()
@@ -393,6 +441,13 @@ func _apply_choice(id: int, kind: int, value: int) -> void:
 			if value <= 1 and player.seat >= 0:
 				player.state = Player.READY if value == 1 else Player.UNREADY
 		Message.SEAT:
+			if value == WATCH_REQUEST and observers_allowed() and player.seat != WATCH and observer_count() < OBSERVERS:
+				if player.seat >= 0:
+					slots[player.seat] = Slot.COMPUTER
+				player.seat = WATCH
+				player.colour = AUTO_COLOUR
+				reset_ready()
+				return
 			if value >= 0 and value < player_limit(mode) and slots[value] != Slot.CLOSED and occupant(value) == 0:
 				var old: int = player.seat
 				if old >= 0:
@@ -480,7 +535,7 @@ func _publish() -> void:
 		var player: Dictionary = players[id]
 		payload.put_u32(id)
 		payload.put_u8(player.state)
-		payload.put_u8(player.seat + 1)
+		payload.put_u8(255 if player.seat == WATCH else player.seat + 1)
 		payload.put_u8(player.colour)
 	# Native pre-match chat has a 120-character limit. Keep each part
 	# below it even with ten peers and publish only complete snapshots.
@@ -488,7 +543,7 @@ func _publish() -> void:
 	for offset in range(0, data.size(), STATE_PART_BYTES):
 		var part := _message(Message.STATE)
 		part.put_u32(revision)
-		part.put_u8(int(offset > 0))
+		part.put_u8(offset / STATE_PART_BYTES)
 		part.put_u8(int(offset + STATE_PART_BYTES >= data.size()))
 		part.put_data(data.slice(offset, offset + STATE_PART_BYTES))
 		_broadcast(part)
@@ -532,12 +587,22 @@ func _receive_player(from: int, kind: int, payload: StreamPeerBuffer) -> void:
 	if kind == Message.IDENTITY and payload.get_available_bytes() <= MAX_NAME_BYTES:
 		if player.state == Player.CONNECTING:
 			player.name = _read_name(payload)
-			player.state = Player.UNREADY
+			player.state = Player.READY if player.seat == WATCH else Player.UNREADY
 			var clients: Dictionary = _session.get("clients")
 			clients[from].name = display_name(from)
 		_publish()
 		_publish_names()
-	elif kind in [Message.READY, Message.SEAT, Message.COLOUR, Message.FACTION] and payload.get_available_bytes() == 5 and player.state != Player.CONNECTING:
+	elif kind == Message.SEAT and payload.get_available_bytes() == 6 and player.state != Player.CONNECTING:
+		var requested_revision := payload.get_u32()
+		var seat := payload.get_u8()
+		var requested_mode := payload.get_u8()
+		# A second player can pick a different seat before the first choice arrives.
+		# Validate it against the current roster while retaining the layout guard.
+		if requested_revision > 0 and requested_revision <= revision and requested_mode == mode:
+			_apply_choice(from, kind, seat)
+		else:
+			_publish()
+	elif kind in [Message.READY, Message.COLOUR, Message.FACTION] and payload.get_available_bytes() == 5 and player.state != Player.CONNECTING:
 		var requested_revision := payload.get_u32()
 		if requested_revision == revision:
 			_apply_choice(from, kind, payload.get_u8())
@@ -553,13 +618,13 @@ func _receive_state_part(payload: StreamPeerBuffer) -> void:
 		return
 	var part := payload.get_u8()
 	var last := payload.get_u8()
-	if part > 1 or last > 1 or (part == 1 and last == 0):
+	if part > 4 or last > 1 or (last == 0 and payload.get_available_bytes() != STATE_PART_BYTES):
 		return
 	var bytes := payload.get_data(payload.get_available_bytes())[1] as PackedByteArray
 	if part == 0:
 		_state_part = bytes
 		_state_part_revision = next_revision
-	elif _state_part_revision == next_revision and _state_part.size() == STATE_PART_BYTES:
+	elif _state_part_revision == next_revision and _state_part.size() == part * STATE_PART_BYTES:
 		_state_part.append_array(bytes)
 	else:
 		return
@@ -579,23 +644,41 @@ func _receive_state(payload: StreamPeerBuffer, next_revision: int) -> void:
 	var next_rules := PackedInt32Array()
 	for i in RULE_COUNT:
 		next_rules.append(payload.get_u16())
+	if next_rules[PVE_RULE] > 1 or next_rules[WAVE_BIAS_RULE] > 2 or next_rules[OBSERVERS_RULE] > 1:
+		return
+	for side in 2:
+		var income := next_rules[TEAM_INCOME_RULE + side]
+		if income > TEAM_INCOME_MAX or income % 25 != 0:
+			return
+	for i in PVE_FIELDS.size():
+		var field: Array = PVE_FIELDS[i]
+		var value := next_rules[PVE_RULE+1+i]
+		if value < int(field[1]) or value > int(field[2]) or (value-int(field[1])) % int(field[4]) != 0:
+			return
 	var next_mode: int = next_rules[MODE_RULE]
 	var map_id := next_rules[MAP_RULE]
 	var map_size := next_rules[MAP_SIZE_RULE]
-	if next_mode < Mode.TWO_V_TWO or next_mode > Mode.EIGHT_WAY or map_id > Map.CORRIDOR:
+	if next_mode < Mode.TWO_V_TWO or next_mode > Mode.EIGHT_WAY or map_id < 0 or map_id > Map.SNOW_VILLAGE:
 		return
-	if (map_size > EXTRA_LARGE or (map_id in [Map.CENTRAL_CITY, Map.CORRIDOR] and map_size < LARGE)
-			or (map_id >= Map.DESERT_TOWNS and map_id <= Map.RIVERS and map_size > LARGE)):
+	if (map_size < 0 or map_size > (SUPER_LARGE if map_id == Map.TWIN else EXTRA_LARGE) or (map_id == Map.CORRIDOR and map_size != EXTRA_LARGE)
+			or ((map_id == Map.CENTRAL_CITY or map_id >= Map.TWIN) and map_size < LARGE)
+			or (map_id >= Map.DESERT_TOWNS and map_id < Map.CORRIDOR and map_size > LARGE)):
 		return
 	if next_rules[UNIT_CAP_RULE] < MIN_UNIT_CAP or next_rules[UNIT_CAP_RULE] > MAX_UNIT_CAP:
+		return
+	if next_rules[BASE_HP_RULE] not in BASE_HP_CHOICES or next_rules[TRAINER_RULE] > 1 or next_rules[CADENCE_RULE] > 1:
 		return
 	if (next_rules[BASE_SPACING_RULE] < BASE_SPACING_MIN or next_rules[BASE_SPACING_RULE] > BASE_SPACING_MAX
 			or next_rules[SUPPLY_LIMIT_RULE] not in SUPPLY_LIMITS):
 		return
-	if next_rules[FIRE_CAP_RULE] > 1 or next_rules[SCOUT_RULE] > 1 or next_rules[ALLIED_AI_RULE] > 2 or next_rules[AI_LIMIT_RULE] > 1:
+	if next_rules[FIRE_CAP_RULE] > 1 or next_rules[SCOUT_RULE] > 1 or next_rules[ALLIED_AI_RULE] > 3 or next_rules[ENEMY_AI_RULE] > 1 or next_rules[AI_LIMIT_RULE] > 1:
 		return
 	for rule in range(GUN_CAP_RULE, MISSILE_CAP_RULE + 1):
 		if next_rules[rule] > MAX_FIRE_CAP:
+			return
+	for i in MAX_PLAYERS:
+		var offset := SEAT_PREF_RULE + 3 * i
+		if next_rules[offset] > 1 or next_rules[offset + 1] < 50 or next_rules[offset + 1] > 400 or next_rules[offset + 2] > 1:
 			return
 	var limit := player_limit(next_mode)
 	var next_slots := PackedByteArray()
@@ -615,7 +698,7 @@ func _receive_state(payload: StreamPeerBuffer, next_revision: int) -> void:
 		if colour >= COLOUR_COUNT and colour != AUTO_COLOUR:
 			return
 	var count := payload.get_u8()
-	if count < 2 or count > limit or payload.get_available_bytes() != count * 7:
+	if count < 2 or count > limit + OBSERVERS or payload.get_available_bytes() != count * 7:
 		return
 	var next_players := {}
 	var occupied := PackedInt32Array()
@@ -624,6 +707,9 @@ func _receive_state(payload: StreamPeerBuffer, next_revision: int) -> void:
 		var id := payload.get_u32()
 		var state := payload.get_u8()
 		var seat := payload.get_u8() - 1
+		if seat == 254: seat = WATCH
+		if seat == WATCH and next_rules[OBSERVERS_RULE] == 0:
+			return
 		var colour := payload.get_u8()
 		if id == 0 or next_players.has(id) or state > Player.READY or seat >= limit:
 			return

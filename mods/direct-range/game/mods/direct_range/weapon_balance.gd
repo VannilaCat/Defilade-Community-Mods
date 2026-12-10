@@ -70,7 +70,7 @@ static func _build(source: PackedByteArray, patch: Dictionary) -> PackedByteArra
 			var original := tokens.decode_u32(offset)
 			var shift := 0
 			for splice: Array in splices:
-				if original < int(splice[0]):
+				if original < int(splice[0]) or (original == int(splice[0]) and splice.size() > 4 and bool(splice[4])):
 					break
 				shift += int(splice[2])
 			if shift > 0:
@@ -78,7 +78,17 @@ static func _build(source: PackedByteArray, patch: Dictionary) -> PackedByteArra
 		tokens.encode_u32(12, tokens.decode_u32(12) + added)
 	var output := source.slice(0, TOKEN_HEADER_BYTES)
 	output.encode_u32(8, 0) # Mount an uncompressed Godot token buffer.
-	output.append_array(tokens.slice(0, literals_end))
+	var names: PackedByteArray = String(patch.get("names", "")).hex_decode()
+	if not names.is_empty():
+		var names_end := int(patch.names_end)
+		if names_end < 16 or names_end > literals_end:
+			return PackedByteArray()
+		tokens.encode_u32(0, tokens.decode_u32(0) + int(patch.names_count))
+		output.append_array(tokens.slice(0, names_end))
+		output.append_array(names)
+		output.append_array(tokens.slice(names_end, literals_end))
+	else:
+		output.append_array(tokens.slice(0, literals_end))
 	output.append_array(String(patch.literals).hex_decode())
 	var cursor := literals_end
 	for splice: Array in splices:

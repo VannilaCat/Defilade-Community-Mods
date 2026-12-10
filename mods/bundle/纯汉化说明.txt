@@ -3,7 +3,7 @@ Windows Steam Demo v0.1.212，构建 27136715（04 Dec 06:23）
 汉化与发布　香草的萌物主（VannilaCat）
 技术与翻译协作　Claude Code（Anthropic）
 
-本包与四合一整合包 v2.62 使用同一份汉化与加载器。可单独安装，也可更新已装整合包的汉化组件。补译包含单位界面和作战气泡。游戏更新后，脚本补丁逐个校验，词库继续翻译新版本中可匹配的文本。
+本包与四合一整合包 v2.66 使用同一份汉化与加载器。可单独安装，也可更新已装整合包的汉化组件。补译包含单位界面和作战气泡。游戏更新后，脚本补丁逐个校验，词库继续翻译新版本中可匹配的文本。
 
 一键安装、切换与卸载
 
@@ -15,7 +15,7 @@ Windows Steam Demo v0.1.212，构建 27136715（04 Dec 06:23）
 
 1. 在 Steam 库右键 Defilade Demo，选「管理 → 浏览本地文件」，打开 Defilade.exe 和 Defilade.pck 所在目录。退出游戏并完整解压 ZIP。
 2. 将包内 game 文件夹中的 Defilade-zh-CN 文件夹复制并合并到游戏目录。升级前可备份游戏目录的 Defilade-zh-CN/settings.cfg，复制后放回以保留原设置。
-3. 将 game/avrt.dll 放到 Defilade.exe 同级。已安装 v2.62 整合包时可直接使用它的同版 avrt.dll。若现有文件来自其他加载器，先按其卸载说明处理。只在游戏目录缺少 icudt_godot.dat 时，从 game 文件夹补上它。
+3. 将 game/avrt.dll 放到 Defilade.exe 同级。已安装 v2.66 整合包时可直接使用它的同版 avrt.dll。若现有文件来自其他加载器，先按其卸载说明处理。只在游戏目录缺少 icudt_godot.dat 时，从 game 文件夹补上它。
 4. 从 Steam 启动。手动复制不会新建安装记录。需要用一键工具卸载时，可以先运行一次一键安装登记组件。手动卸载时仅移除本包的 Defilade-zh-CN 文件，其他 MOD 共用的 avrt.dll 和 Steam 原有的 icudt_godot.dat 应保留。
 
 教程和画面问题
