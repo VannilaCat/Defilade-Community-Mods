@@ -229,6 +229,8 @@ func _ready() -> void:
 	_vehicle_script = vehicle
 	var factions := load("res://scripts/core/faction.gd") as Script
 	_red_faction = int(factions.get_script_constant_map().Kind.RED)
+	var blue_roster: Array = factions.get("ROSTER")[0]
+	if not blue_roster.has(_kinds.T72): blue_roster.append(_kinds.T72)
 	Engine.set_meta("community_himars_round",load(OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/himars_round.gd")))
 	_support_script = load(OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/support_vehicle.gd"))
 	_bmpt_script = load(OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/bmpt.gd"))
@@ -243,10 +245,14 @@ func _ready() -> void:
 	Engine.set_meta("community_vehicle_factory", new_hull)
 	Engine.set_meta("community_china_trainer", self)
 	Engine.set_meta("community_china_figure", draw_figure)
-	for key: String in _catalog.keys() + ["bmpt","himars","pantsir","d30"]:
-		var path := OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/%s-silhouette.png" % key if key in ["bmpt","pantsir","himars","d30"] else "mods/china_armor_preview/assets/silhouettes/%s.png" % key)
+	for key: String in _catalog.keys() + ["bmpt","himars","pantsir","d30","t64"]:
+		var path := OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/%s-silhouette.png" % key if key in ["bmpt","pantsir","himars","d30","t64"] else "mods/china_armor_preview/assets/silhouettes/%s.png" % key)
 		var img := Image.load_from_file(path)
 		if img != null and not img.is_empty():
+			var used := img.get_used_rect()
+			if not used.has_area():
+				continue
+			img = img.get_region(used)
 			img.generate_mipmaps()
 			_figures[key] = ImageTexture.create_from_image(img)
 	Engine.set_meta("community_vehicle_reader", read_hull)
@@ -312,7 +318,7 @@ func _refresh_card_icons() -> void:
 
 
 func _ensure_icon(key: String) -> void:
-	var path := OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/%s-card.png" % key if key in ["bmpt","pantsir","himars","d30"] else "mods/china_armor_preview/assets/cards/%s.png" % key)
+	var path := OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/%s-card.png" % key if key in ["bmpt","pantsir","himars","d30","t64"] else "mods/china_armor_preview/assets/cards/%s.png" % key)
 	var img := Image.load_from_file(path)
 	if img != null and not img.is_empty():
 		_icons[key] = ImageTexture.create_from_image(img)
@@ -1017,7 +1023,7 @@ func draw_figure(canvas: CanvasItem, entry: Dictionary, origin: Vector2, box: Ve
 	if texture == null:
 		return false
 	var dim := texture.get_size()
-	dim *= minf(box.x/dim.x, box.y/dim.y)
+	dim *= minf((box.x + 3.0)/dim.x, (box.y + 2.0)/dim.y)
 	canvas.draw_texture_rect(texture,Rect2(origin+centre-dim*0.5,dim),false,ink)
 	return true
 
@@ -1025,7 +1031,7 @@ func _identify_card(hull: Node3D, key: String) -> void:
 	if not _icons.has(key):
 		_ensure_icon(key)
 	hull.set_meta("community_card_model",key)
-	hull.set_meta("community_card_title",str(hull.call("label")) if key in ["bmpt","himars","pantsir","d30"] else _title(key))
+	hull.set_meta("community_card_title",str(hull.call("label")) if key in ["bmpt","himars","pantsir","d30","t64"] else _title(key))
 	if _icons.has(key):
 		hull.set_meta("community_card_photo",_icons[key])
 
@@ -1083,6 +1089,11 @@ func sandbox_row_kind(kind: int) -> int:
 	return int(_kinds.GRAD) if kind == int(_kinds.SCUD) else kind
 
 func sandbox_hull(team: int, kind: int) -> Node3D:
+	# Army.hull_index maps T72 to the generic TANK row. The Leopard has its own row.
+	if not team in _china_teams:
+		if kind==int(_kinds.TANK) and int(_game_script.call("faction_of",team))==0:
+			return _support_hull(12874)
+		return new_hull(team,kind)
 	if kind == int(_kinds.GRAD): kind = int(_kinds.SCUD)
 	elif kind == int(_kinds.TANK): kind = int(_kinds.T72)
 	return new_hull(team,kind)
@@ -1092,7 +1103,7 @@ func sandbox_support_cards(faction: int) -> Array:
 	var army := load("res://scripts/core/army.gd") as Script
 	var tools: Dictionary = auto_battle.get_script_constant_map().HULL_TOOL
 	var cards: Array = auto_battle.call("cards",faction,true).duplicate(true)
-	var rows: Array = [["himars","GRAD","M142 HIMARS"]] if faction==0 else ([["bmpt","BRADLEY","BMPT"],["pantsir","LEOPARD","Pantsir-S1"],["d30","ARTILLERY","D-30"]] if faction==1 else [])
+	var rows: Array = [["himars","GRAD","M142 HIMARS"],["t64","T72","T-64"]] if faction==0 else ([["bmpt","BRADLEY","BMPT"],["pantsir","LEOPARD","Pantsir-S1"],["d30","ARTILLERY","D-30"]] if faction==1 else [])
 	for entry: Array in rows:
 		var kind := int(_kinds[entry[1]])
 		var row := int(army.call("hull_index",kind))
@@ -1110,6 +1121,12 @@ func sandbox_picture(card: Dictionary) -> Texture2D:
 	return _icons.get(card.get("china_type","")) as Texture2D
 
 func _support_hull(id: int) -> Node3D:
+	if id == 12874:
+		var unit := (load(OS.get_executable_path().get_base_dir().path_join("mods/russian_armor/t64.gd")) as Script).new() as Node3D
+		_identify_card(unit,"t64")
+		return unit
+	if id == 12075:
+		return _new_bmpt()
 	var hull := _support_script.new() as Node3D
 	hull.call("configure",id)
 	_identify_card(hull, "himars" if id == 12871 else ("d30" if id == 12873 else "pantsir"))
@@ -1118,6 +1135,7 @@ func _support_hull(id: int) -> Node3D:
 func new_hull(team: int, kind: int) -> Node3D:
 	if not team in _china_teams and _summon_key.is_empty():
 		var faction := int(_game_script.call("faction_of",team))
+		if faction == 0 and kind == int(_kinds.T72): return _support_hull(12874)
 		if faction == 0 and kind == int(_kinds.GRAD): return _support_hull(12871)
 		if faction == 1 and kind == int(_kinds.ARTILLERY): return _support_hull(12873)
 		if faction == 1 and kind == int(_kinds.LEOPARD): return _support_hull(12872)
@@ -1144,6 +1162,7 @@ func support_card(faction: int, tool: int, team: int) -> Texture2D:
 	if team in _china_teams: return null
 	var ids: Dictionary = (load("res://scripts/ui/command.gd") as Script).get_script_constant_map().Tool
 	var key := "himars" if faction == 0 and tool == int(ids.GRAD) else ("pantsir" if faction == 1 and tool == int(ids.LEOPARD) else "")
+	if faction == 0 and tool == int(ids.T72): key = "t64"
 	if faction == 1 and tool == int(ids.ARTILLERY): key = "d30"
 	if key.is_empty(): return null
 	if not _icons.has(key): _ensure_icon(key)
@@ -1159,7 +1178,7 @@ func bmpt_card(faction: int, team: int = -1) -> Texture2D:
 
 func read_hull(desc: Dictionary) -> Node3D:
 	var id := int(desc.get("var",-1))
-	if id in [12871,12872,12873]: return _support_hull(id)
+	if id in [12871,12872,12873,12874]: return _support_hull(id)
 	if int(desc.get("kind",-1)) == int(_kinds.BRADLEY) and int(desc.get("var",-1)) == 12075:
 		return _new_bmpt()
 	var key := str(_models_by_id.get(int(desc.get("cn_id", -1)), "")) if desc.has("cn_id") else str(desc.get("cn_type", ""))
@@ -1377,7 +1396,7 @@ func _mark_transport(hull: Node3D) -> void:
 		marks.add_child(marking)
 
 func _swap_model(hull: Node3D) -> bool:
-	if int(hull.get("variant")) in [12075,12871,12872,12873] or hull.get("dead") or _restored.has(hull.get_instance_id()):
+	if int(hull.get("variant")) in [12075,12871,12872,12873,12874] or hull.get("dead") or _restored.has(hull.get_instance_id()):
 		return false
 	var kind := int(hull.get("kind"))
 	var model := hull.get_node_or_null("Model") as Node3D
@@ -1539,6 +1558,14 @@ func _restore_models() -> void:
 
 func _restore_model(instance_id: int) -> void:
 	var rig: VehicleRig = _restored[instance_id]
+	# Burning hulls own the meshes until native wreck removal. Never restore the donor.
+	if is_instance_valid(rig.hull) and rig.hull.get("dead") and is_instance_valid(rig.visual):
+		for mesh_id: int in rig.saved_visibility:
+			var donor := instance_from_id(mesh_id) as MeshInstance3D
+			if is_instance_valid(donor):
+				donor.layers = 0
+		_restored.erase(instance_id)
+		return
 	if is_instance_valid(rig.hull) and not rig.hull.has_meta("china_type"):
 		for field in ["community_card_model","community_card_title","community_card_photo"]:
 			if rig.hull.has_meta(field):

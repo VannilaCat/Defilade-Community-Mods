@@ -34,6 +34,10 @@ func configure_model(key: String) -> void:
 func setup(g: Node, in_kind: int, in_team: int, at: Vector3, facing: Vector3) -> void:
 	var spec: Dictionary = CATALOG.get(china_type, {})
 	super.setup(g, int(spec.get("chassis", in_kind)), in_team, at, facing)
+	# Join-in-progress may apply puppet_die before the next periodic visual scan.
+	var trainer := Engine.get_meta("community_china_trainer",null) as Node
+	if is_instance_valid(trainer) and china_type != "z20":
+		trainer.call("_swap_model",self)
 
 func top_speed() -> float:
 	return super.top_speed() * _forward_scale

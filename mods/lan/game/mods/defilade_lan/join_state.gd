@@ -2,8 +2,11 @@ extends RefCounted
 
 # The ordered marker takes the place of STATE in the reliable world stream.
 # Only the byte transport changes. Net still decompresses and replays the original packet.
-const BLOCK := 880
-const MAX_BLOCKS := 256
+const BLOCK := 544
+const MAX_BLOCKS := 32768
+const FRAGMENT := 110
+const MAX_RELIABLE_BYTES := 4 * 1024 * 1024
+const SEAT_SITE := 111
 const ORDER_COPY := 120
 const PIECE := 121
 const REQUEST := 122
@@ -27,7 +30,8 @@ const WORLD_CHANNEL := 3
 const REQUEST_INTERVAL_MS := 300
 const CONTROL_REQUEST_INTERVAL_MS := 650
 const CONTROL_FALLBACK_MS := 1600
-const WINDOW := 32
+const WINDOW := 24
+const START_RECOVERY_MS := 45000
 
 var session: Node
 var owner := false
@@ -39,8 +43,8 @@ var blocks: Array[PackedByteArray] = []
 var next_ask := 0
 var last_piece_at := 0
 var control_recovery := false
-var start_nonce := 0
 var start_query_at := 0
+var start_live_at := 0
 var last_token := 0
 var order_streams := {}
 var ack_stream := {}
@@ -53,21 +57,27 @@ var site_refresh_at := 0
 var next_site := 0
 var seat_checked := false
 var seat_camera_ready := false
+var seat_recovery_at := 0
+var seat_reply_pending := false
 var next_seat_query := 0
 var seat_requests := {}
+var fragments := {}
+var fragment_serial := 0
 
 func attach(node: Node, hosting: bool) -> void:
 	if node.call("_enet") == null:
 		return
 	var handlers: Dictionary = node.get("handlers")
-	for kind: int in [ORDER_COPY, START, PIECE, REQUEST, ASK_HULL, HULL_DESC, SITE_HEALTH, START_QUERY, SEAT_QUERY, SEAT_SQUAD, SEAT_BODY]:
+	for kind: int in [ORDER_COPY, START, PIECE, REQUEST, ASK_HULL, HULL_DESC, SITE_HEALTH, START_QUERY, SEAT_QUERY, SEAT_SQUAD, SEAT_BODY, SEAT_SITE]:
 		if handlers.has(kind):
 			return
 	session = node
 	owner = hosting
 	last_token = 0
-	handlers[START_QUERY] = _start_query
+	session.set_meta("community_reliable_sender", send_reliable)
+	session.set_meta("community_fragment_receiver", receive_fragment)
 	if owner:
+		handlers[START_QUERY] = _start_query
 		handlers[SEAT_QUERY] = _answer_seat
 		handlers[REQUEST] = _request
 		handlers[ORDER_COPY] = _order
@@ -76,6 +86,7 @@ func attach(node: Node, hosting: bool) -> void:
 		session.set_meta("community_state_sender", send_world)
 		session.set_meta("community_order_sender", send_ack)
 	else:
+		handlers[SEAT_SITE] = _receive_seat_site
 		session.set_meta("community_order_sender", send_order)
 		handlers[SEAT_SQUAD] = _receive_seat_squad
 		handlers[SEAT_BODY] = _receive_seat_body
@@ -90,7 +101,7 @@ func attach(node: Node, hosting: bool) -> void:
 func detach() -> void:
 	if is_instance_valid(session):
 		var handlers: Dictionary = session.get("handlers")
-		for kind: int in [ORDER_COPY, START, PIECE, REQUEST, ASK_HULL, HULL_DESC, SITE_HEALTH, START_QUERY, SEAT_QUERY, SEAT_SQUAD, SEAT_BODY]:
+		for kind: int in [ORDER_COPY, START, PIECE, REQUEST, ASK_HULL, HULL_DESC, SITE_HEALTH, START_QUERY, SEAT_QUERY, SEAT_SQUAD, SEAT_BODY, SEAT_SITE]:
 			var callback: Callable = handlers.get(kind, Callable())
 			if callback.is_valid() and callback.get_object() == self:
 				handlers.erase(kind)
@@ -99,6 +110,8 @@ func detach() -> void:
 			session.disconnect("client_left", _left)
 		if session.has_meta("community_order_sender"):
 			session.remove_meta("community_order_sender")
+		session.remove_meta("community_reliable_sender")
+		session.remove_meta("community_fragment_receiver")
 		session.disconnect("match_ended", _reset)
 		session.disconnect("match_offered", _reset)
 	session = null
@@ -109,6 +122,7 @@ func _left(peer: int, _who: String, _live: bool) -> void:
 	order_streams.erase(peer)
 	hull_requests.erase(peer)
 	seat_requests.erase(peer)
+	fragments.erase(peer)
 
 func _reset(_detail: Variant) -> void:
 	outgoing.clear()
@@ -121,41 +135,99 @@ func _reset(_detail: Variant) -> void:
 	next_site = 0
 	seat_checked = false
 	seat_camera_ready = false
+	seat_recovery_at = 0
+	seat_reply_pending = false
 	next_seat_query = 0
 	seat_requests.clear()
+	fragments.clear()
 	local_seq = 0
 	repeats.clear()
 	blocks.clear()
 	remaining = 0
 	token = 0
 	total = 0
-	start_nonce = 0
 	start_query_at = 0
+	start_live_at = 0
 	last_piece_at = 0
 
-func send_world(data: PackedByteArray, peer: int, mode: int, channel: int) -> void:
+func send_reliable(data: PackedByteArray, peer: int, mode: int, channel: int) -> int:
+	var mp := session.get("_mp") as SceneMultiplayer
+	if mp == null:
+		return ERR_UNCONFIGURED
+	if data.size() > MAX_RELIABLE_BYTES:
+		return ERR_OUT_OF_MEMORY
+	fragment_serial += 1
+	for offset in range(0, data.size(), BLOCK):
+		var part := StreamPeerBuffer.new()
+		part.put_u8(FRAGMENT)
+		part.put_u32(fragment_serial)
+		part.put_u32(data.size())
+		part.put_u16(int(offset / BLOCK))
+		part.put_data(data.slice(offset, mini(offset + BLOCK, data.size())))
+		var result := mp.send_bytes(part.data_array, peer, mode, channel)
+		if result != OK:
+			return result
+	return OK
+
+
+func receive_fragment(peer: int, data: PackedByteArray) -> bool:
+	if data.size() < 12 or data.size() > 11 + BLOCK:
+		return true
+	if (owner and not (session.get("clients") as Dictionary).has(peer)) or (not owner and peer != 1):
+		return true
+	var index := int(data.decode_u16(9))
+	var expected := int(data.decode_u32(5))
+	var serial := int(data.decode_u32(1))
+	var offset := index * BLOCK
+	if expected <= 980 or expected > MAX_RELIABLE_BYTES or offset >= expected or data.size() - 11 != mini(BLOCK, expected - offset):
+		return true
+	var pending: Dictionary = fragments.get(peer, {})
+	if index == 0:
+		if pending.size() >= 4:
+			pending.erase(pending.keys()[0])
+		pending[serial] = PackedByteArray()
+		fragments[peer] = pending
+	var bytes: PackedByteArray = pending.get(serial, PackedByteArray())
+	if not pending.has(serial) or offset != bytes.size():
+		return true
+	bytes.append_array(data.slice(11))
+	if bytes.size() == expected:
+		pending.erase(serial)
+		if not bytes.is_empty() and (bytes[0] & 127) != FRAGMENT:
+			session.call("_on_packet_now", peer, bytes)
+	else:
+		pending[serial] = bytes
+	return true
+
+
+func send_world(data: PackedByteArray, peer: int, _mode: int, _channel: int) -> void:
 	var mp := session.get("_mp") as SceneMultiplayer
 	if mp == null:
 		return
-	if data.size() <= BLOCK or data.size() > BLOCK * MAX_BLOCKS:
-		mp.send_bytes(data, peer, mode, channel)
+	if data.size() < 13 or data.size() > BLOCK * MAX_BLOCKS:
+		push_error("[联机开局] 状态数据超出分片范围：%d 字节。" % data.size())
 		return
 	var id := Time.get_ticks_usec()
 	order_streams[peer] = {"token": id, "next": 0, "ahead": {}, "ack_seq": 0}
-	outgoing[peer] = {"id": id, "data": data, "last": -1000}
+	outgoing[peer] = {"id": id, "data": data, "last": -1000, "done_at": 0}
+	var packet := _start_packet(id, data.size())
+	if mp.send_bytes(packet.data_array, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE, WORLD_CHANNEL) != OK:
+		_send(packet, peer, true)
+
+
+func _start_packet(id: int, size: int) -> StreamPeerBuffer:
 	var packet := StreamPeerBuffer.new()
 	packet.put_u8(START)
 	packet.put_u64(id)
-	packet.put_u32(data.size())
-	if mp.send_bytes(packet.data_array, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE, WORLD_CHANNEL) != OK:
-		_send(packet, peer, true)
+	packet.put_u32(size)
+	return packet
 
 func _start(peer: int, packet: StreamPeerBuffer) -> void:
 	if owner or peer != 1 or packet.get_available_bytes() != 12:
 		return
 	var id := packet.get_u64()
 	var size := packet.get_u32()
-	if id <= last_token or size <= BLOCK or size > BLOCK * MAX_BLOCKS:
+	if id <= last_token or size < 13 or size > BLOCK * MAX_BLOCKS:
 		return
 	last_token = id
 	ack_stream = {"token": id, "next": 0, "ahead": {}}
@@ -175,23 +247,16 @@ func _start(peer: int, packet: StreamPeerBuffer) -> void:
 # LIVE can arrive while the reliable world stream is waiting to retransmit
 # its next message, the small START marker. Ask for that outstanding marker.
 func _start_query(peer: int, packet: StreamPeerBuffer) -> void:
-	if owner:
-		if packet.get_available_bytes() != 8 or not outgoing.has(peer):
-			return
-		var transfer: Dictionary = outgoing[peer]
-		var now := Time.get_ticks_msec()
-		if now < int(transfer.get("query_at", 0)):
-			return
-		transfer.query_at = now + 300
-		var reply := StreamPeerBuffer.new()
-		reply.put_u8(START_QUERY)
-		reply.put_u64(packet.get_u64())
-		reply.put_u64(transfer.id)
-		reply.put_u32(transfer.data.size())
-		_send(reply, peer, true)
-	elif peer == 1 and token == 0 and start_nonce != 0 and int(session.get("stage")) == STAGE_LIVE and packet.get_available_bytes() == 20:
-		if packet.get_u64() == start_nonce:
-			_start(peer, packet)
+	if not owner or packet.get_available_bytes() != 0 or not outgoing.has(peer):
+		return
+	var transfer: Dictionary = outgoing[peer]
+	var now := Time.get_ticks_msec()
+	if now < int(transfer.get("query_at", 0)):
+		return
+	transfer.query_at = now + 400
+	# START is exempt from the native hold queue. A new packet kind could be
+	# queued behind the very STATE it is trying to recover.
+	_send(_start_packet(int(transfer.id), int(transfer.data.size())), peer, true)
 
 func tick() -> void:
 	if not is_instance_valid(session):
@@ -208,8 +273,15 @@ func tick() -> void:
 		if not outgoing.is_empty():
 			var clients: Dictionary = session.get("clients")
 			for peer: int in outgoing.keys():
-				if not clients.has(peer) or not clients[peer].has("catchup_t"):
+				if not clients.has(peer):
 					outgoing.erase(peer)
+				elif not clients[peer].has("catchup_t"):
+					var transfer: Dictionary = outgoing[peer]
+					var now := Time.get_ticks_msec()
+					if int(transfer.done_at) == 0:
+						transfer.done_at = now
+					elif now - int(transfer.done_at) > START_RECOVERY_MS:
+						outgoing.erase(peer)
 		if Time.get_ticks_msec() >= site_refresh_at:
 			site_refresh_at = Time.get_ticks_msec() + 750
 			_publish_site_health()
@@ -217,15 +289,14 @@ func tick() -> void:
 	if remaining == 0:
 		if not seat_checked and Time.get_ticks_msec() >= next_seat_query:
 			_check_starting_seat()
-		if token == 0 and int(session.get("stage")) == STAGE_LIVE and Time.get_ticks_msec() >= start_query_at:
-			start_query_at = Time.get_ticks_msec() + 500
-			var ng := _live_game()
-			if ng != null and float(ng.get("catch_secs")) <= 0.0:
-				if start_nonce == 0:
-					start_nonce = Time.get_ticks_usec()
+		if int(session.get("stage")) == STAGE_LIVE:
+			var now := Time.get_ticks_msec()
+			if start_live_at == 0:
+				start_live_at = now
+			if token == 0 and now >= start_query_at and now - start_live_at < START_RECOVERY_MS:
+				start_query_at = now + 650
 				var query := StreamPeerBuffer.new()
 				query.put_u8(START_QUERY)
-				query.put_u64(start_nonce)
 				_send(query, 1, true)
 		if Time.get_ticks_msec() >= hull_scan_at:
 			hull_scan_at = Time.get_ticks_msec() + 750
@@ -250,13 +321,15 @@ func tick() -> void:
 				break
 	_send(packet, 1, control_recovery)
 
-# A catch-up can finish before the first NetCommand squad delta is usable.
-# Request only the host's membership for this peer. Spawn IDs and ownership
-# still come from the native game; no local troops are created or reassigned.
 func _check_starting_seat() -> void:
 	next_seat_query = Time.get_ticks_msec() + 250
 	var ng := _live_game()
-	if ng == null or float(ng.get("catch_secs")) <= 0.0 or bool(session.get("hold_game")):
+	if ng == null or token == 0 or bool(session.get("hold_game")) or bool(ng.call("catching_up")):
+		return
+	if seat_recovery_at == 0:
+		seat_recovery_at = Time.get_ticks_msec()
+	if Time.get_ticks_msec() - seat_recovery_at >= START_RECOVERY_MS:
+		seat_checked = true
 		return
 	var game := session.get_tree().current_scene
 	var cl: Node = game.get("command")
@@ -266,14 +339,15 @@ func _check_starting_seat() -> void:
 		seat_checked = true
 		return
 	var own: Array = cl.call("my_men")
+	var anchor := Vector3.INF
+	var supply: Node = game.get("supply")
+	if supply != null:
+		for base: Node3D in supply.get("fobs"):
+			if is_instance_valid(base) and base.get("built") and base.get("team") == cl.get("team") and (base.get("force") == cl.get("force") or int(base.get("force")) < 0):
+				anchor = base.global_position
+				break
+	var has_base := anchor.is_finite()
 	if not seat_camera_ready:
-		var anchor := Vector3.INF
-		var supply: Node = game.get("supply")
-		if supply != null:
-			for base: Node3D in supply.get("fobs"):
-				if is_instance_valid(base) and base.get("built") and base.get("team") == cl.get("team") and (base.get("force") == cl.get("force") or (int(base.get("force")) < 0 and int(supply.call("forces_of", cl.get("team"))) == 1)):
-					anchor = base.global_position
-					break
 		if not anchor.is_finite() and not own.is_empty():
 			anchor = own[0].get("body").global_position
 		if anchor.is_finite() and is_instance_valid(game.get("_cam_pivot")):
@@ -285,27 +359,31 @@ func _check_starting_seat() -> void:
 				game.set("_cam_zoom", game.get_script().get_script_constant_map().START_BASE.get_script_constant_map().INTRO_ZOOM)
 				game.set("_zoom_to", game.get("_cam_zoom"))
 				game.call("_apply_camera")
-	if not own.is_empty():
+	if not own.is_empty() and has_base and not seat_reply_pending:
 		seat_checked = seat_camera_ready
 		return
 	next_seat_query = Time.get_ticks_msec() + 1000
 	var packet := StreamPeerBuffer.new()
 	packet.put_u8(SEAT_QUERY)
+	seat_reply_pending = seat_reply_pending or not has_base
+	packet.put_u8(int(seat_reply_pending))
 	_send(packet, 1, true)
 
 
 func _answer_seat(peer: int, packet: StreamPeerBuffer) -> void:
-	if not owner or packet.get_available_bytes() != 0:
+	if not owner or packet.get_available_bytes() != 1:
 		return
 	var row: Dictionary = session.get("clients").get(peer, {})
 	var now := Time.get_ticks_msec()
-	if int(row.get("stage", -1)) != STAGE_LIVE or row.has("catchup_t") or now < int(seat_requests.get(peer, 0)):
+	if int(row.get("stage", -1)) != STAGE_LIVE or now < int(seat_requests.get(peer, 0)):
 		return
 	seat_requests[peer] = now + 900
 	var ng := _live_game()
 	if ng == null:
 		return
-	var part: Node = ng.get("command")
+	if packet.get_u8() == 1:
+		_send_starting_sites(ng, peer, int(row.team))
+	var part: Object = ng.get("command")
 	var sent := 0
 	for sq: Node in session.get_tree().current_scene.get("squads"):
 		if not is_instance_valid(sq) or sq.get("team") != row.get("team"):
@@ -337,8 +415,106 @@ func _answer_seat(peer: int, packet: StreamPeerBuffer) -> void:
 		_send(reply, peer, true)
 
 
+func _send_starting_sites(ng: Node, peer: int, team: int) -> void:
+	var works: Object = ng.get("works")
+	if works == null:
+		return
+	var codes: Dictionary = works.get_script().get_script_constant_map().Ev
+	var allowed := [codes.FOB, codes.FAC]
+	var recovered := {}
+	var pad := {}
+	for entry: Array in ng.get("_log"):
+		if entry.size() < 7 or int(entry[0]) not in allowed or int(entry[2]) != team:
+			continue
+		var ids: PackedInt32Array = entry.back()
+		if ids.is_empty():
+			continue
+		var site: Node = ng.call("obj", ids[0])
+		if not is_instance_valid(site) or int(site.get("team")) != team:
+			continue
+		recovered[ids[0]] = true
+		var cell_index := 4 if int(entry[0]) == int(codes.FOB) else 5
+		for cell: Vector2i in entry[cell_index]:
+			pad[cell] = true
+		_send_site_event(ng, peer, entry)
+	for entry: Array in ng.get("_log"):
+		if int(entry[0]) != int(codes.DONE):
+			continue
+		var cells: Array[Vector2i] = []
+		for cell: Vector2i in entry[1]:
+			if pad.has(cell):
+				cells.append(cell)
+		if not cells.is_empty():
+			_send_site_event(ng, peer, [codes.DONE, cells, PackedInt32Array()])
+	for status: Array in works.call("host_join_events"):
+		if int(status[0]) in [codes.FOB_STATE, codes.FAC_STATE] and recovered.has(status[1]):
+			_send_site_event(ng, peer, status)
+	# Acknowledge the last site record on the same reliable stream.
+	_send_site_event(ng, peer, [])
+
+
+func _send_site_event(ng: Node, peer: int, entry: Array) -> void:
+	var packet := StreamPeerBuffer.new()
+	packet.put_u8(SEAT_SITE)
+	if entry.is_empty():
+		packet.put_u8(0)
+	else:
+		ng.call("_put_event", packet, entry)
+	_send_seat_packet(packet, peer)
+
+
+func _send_seat_packet(packet: StreamPeerBuffer, peer: int) -> void:
+	var bytes: PackedByteArray = session.get_script().call("wire_bytes", packet)
+	var mp := session.get("_mp") as SceneMultiplayer
+	if bytes.size() > 980:
+		send_reliable(bytes, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE, RECOVERY_CHANNEL)
+	elif mp != null:
+		mp.send_bytes(bytes, peer, MultiplayerPeer.TRANSFER_MODE_RELIABLE, RECOVERY_CHANNEL)
+
+
+func _receive_seat_site(peer: int, packet: StreamPeerBuffer) -> void:
+	if owner or peer != 1 or seat_checked or packet.get_available_bytes() > 131072:
+		return
+	var ng := _live_game()
+	if ng == null or bool(session.get("hold_game")):
+		return
+	if packet.get_available_bytes() == 1 and packet.get_u8() == 0:
+		seat_reply_pending = false
+		return
+	var entry: Array = ng.call("_get_event", packet)
+	if entry.is_empty():
+		return
+	var works: Object = ng.get("works")
+	if works == null:
+		return
+	var codes: Dictionary = works.get_script().get_script_constant_map().Ev
+	var code := int(entry[0])
+	if code == int(codes.DONE):
+		var trench: Node = session.get_tree().current_scene.get("trench")
+		if trench != null:
+			var staked: Dictionary = trench.get("works")
+			var cells: Array[Vector2i] = []
+			for cell: Vector2i in entry[1]:
+				if staked.has(cell):
+					cells.append(cell)
+			if not cells.is_empty():
+				ng.call("_apply_world_silently", [code, cells, PackedInt32Array()])
+		return
+	if code in [codes.FOB_STATE, codes.FAC_STATE] and entry.size() == 3:
+		var site: Node = ng.call("obj", int(entry[1]))
+		if is_instance_valid(site) and site.get("team") == session.get("my_team"):
+			ng.call("_apply_event", entry)
+		return
+	if code not in [codes.FOB, codes.FAC] or entry.size() < 7 or int(entry[2]) != int(session.get("my_team")) or not entry.back() is PackedInt32Array:
+		return
+	var ids: PackedInt32Array = entry.back()
+	if not ids.is_empty() and not is_instance_valid(ng.call("obj", ids[0])):
+		ng.call("_apply_world_silently", entry)
+		seat_camera_ready = false
+
+
 func _receive_seat_body(peer: int, packet: StreamPeerBuffer) -> void:
-	if owner or peer != 1 or seat_checked or packet.get_available_bytes() < 6 or packet.get_available_bytes() > 2048:
+	if owner or peer != 1 or seat_recovery_at == 0 or Time.get_ticks_msec() - seat_recovery_at >= START_RECOVERY_MS or packet.get_available_bytes() < 6 or packet.get_available_bytes() > 2048:
 		return
 	var ng := _live_game()
 	if ng == null or session.get("hold_game"):
@@ -354,12 +530,12 @@ func _receive_seat_body(peer: int, packet: StreamPeerBuffer) -> void:
 
 
 func _receive_seat_squad(peer: int, packet: StreamPeerBuffer) -> void:
-	if owner or peer != 1 or seat_checked or packet.get_available_bytes() < 32:
+	if owner or peer != 1 or seat_recovery_at == 0 or Time.get_ticks_msec() - seat_recovery_at >= START_RECOVERY_MS or packet.get_available_bytes() < 32:
 		return
 	var ng := _live_game()
 	if ng == null or session.get("hold_game"):
 		return
-	var part: Node = ng.get("command")
+	var part: Object = ng.get("command")
 	var id := packet.get_u32()
 	var data: Dictionary = part.call("_read_squad", packet)
 	if int(data.team) != int(session.get("my_team")) or data.members.is_empty():

@@ -114,6 +114,7 @@ func _sync_active(wanted: bool) -> void:
 		return
 	_active = wanted
 	_toolbar.visible = wanted
+	Engine.set_meta("community_sandbox_toolbar", wanted)
 	if wanted:
 		_prior_speed = Engine.time_scale
 	else:
@@ -265,6 +266,14 @@ func _button(parent: Control, label: String, action: Callable) -> Button:
 
 
 func _open_setup() -> void:
+	if not _offline():
+		var notice := AcceptDialog.new()
+		notice.dialog_text = "请先退出联机房间，再进入战场沙盒。"
+		add_child(notice)
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		notice.popup_centered()
+		return
 	if _offline() and not _building:
 		_setup_panel.show()
 

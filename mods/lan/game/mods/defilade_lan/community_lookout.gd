@@ -13,10 +13,10 @@ class AccessLadder extends Node3D:
 		get: return not is_instance_valid(lookout) or lookout.hp <= 0.0
 
 	func ladder_foot() -> Vector3:
-		return lookout.to_global(Vector3(0.0, 0.02, 2.24))
+		return lookout.to_global(Vector3(0.0, 0.04, 2.34))
 
 	func ladder_top() -> Vector3:
-		return lookout.to_global(Vector3(0.0, 4.04, 2.24))
+		return lookout.to_global(Vector3(0.0, 4.04, 2.34))
 
 	func ladder_head() -> Vector3:
 		return lookout.to_global(Vector3(0.0, 4.04, 1.14))
@@ -39,17 +39,21 @@ class AccessLadder extends Node3D:
 			return {}
 		var foot := ladder_foot()
 		var head := ladder_head()
-		if from.distance_to(foot) < 1.3 and to.distance_to(head) < 1.3:
+		if _near_end(from, foot, 1.9) and _near_end(to, head, 1.7):
 			return {"up": true, "tower": self}
-		if from.distance_to(head) < 1.3 and to.distance_to(foot) < 1.3:
+		if _near_end(from, head, 1.7) and _near_end(to, foot, 1.9):
 			return {"up": false, "tower": self}
 		return {}
+
+
+	static func _near_end(point: Vector3, end: Vector3, radius: float) -> bool:
+		return absf(point.y - end.y) <= 0.7 and Vector2(point.x - end.x, point.z - end.z).length_squared() <= radius * radius
 
 
 func ladder_for(game: Node, from: Vector3, to: Vector3) -> Dictionary:
 	for candidate in get_tree().get_nodes_in_group(&"community_lookouts"):
 		var lookout := candidate as Fob
-		if lookout.game != game or from.distance_squared_to(lookout.global_position) > 64.0:
+		if not is_instance_valid(lookout) or lookout.game != game or from.distance_squared_to(lookout.global_position) > 64.0:
 			continue
 		var ladder := lookout.get_node_or_null("LookoutLadder") as AccessLadder
 		if ladder != null:
@@ -97,6 +101,7 @@ func register_platform(f: Fob) -> void:
 	platform.upper_rect = platform.roof_zone
 	platform.stair_foot = ladder.ladder_foot()
 	platform.stair_head = ladder.ladder_head()
+	platform.upper_slots.clear()
 	for local: Vector3 in [Vector3(-1.25, 0, -1.4), Vector3(0, 0, -1.4), Vector3(1.25, 0, -1.4),
 			Vector3(-1.4, 0, -0.15), Vector3(1.4, 0, -0.15), Vector3(-1.25, 0, 1.15), Vector3(1.25, 0, 1.15)]:
 		var slot := CoverPoint.new()
@@ -180,9 +185,9 @@ func structure(f: Fob) -> void:
 				f._box(frame,Vector3(half,4.42,x),Vector3(1.12,0.74,0.12),plank)
 	f._box(frame,Vector3(0,3.95,0),Vector3(3.8,0.18,3.8),plank)
 	for x: float in [-0.34,0.34]:
-		f._box(frame,Vector3(x,2.1,1.94),Vector3(0.08,4.2,0.08),steel)
+		f._box(frame,Vector3(x,2.1,2.34),Vector3(0.08,4.2,0.08),steel)
 	for step in 12:
-		f._box(frame,Vector3(0,0.25+0.32*step,1.94),Vector3(0.69,0.06,0.08),steel)
+		f._box(frame,Vector3(0,0.25+0.32*step,2.34),Vector3(0.69,0.06,0.08),steel)
 	f._flush(frame)
 	var roof := f.section_node("roof")
 	f._box(roof,Vector3(0,5.95,0),Vector3(4.35,0.18,4.35),canopy,Basis(Vector3.RIGHT,0.055))

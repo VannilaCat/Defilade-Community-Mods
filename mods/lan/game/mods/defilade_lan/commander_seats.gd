@@ -30,7 +30,7 @@ func _sector(game: Node, supply: Node, team: int, force: int, seats: int) -> Vec
 	var best := Vector3.INF
 	var score := INF
 	var points: Object = supply.get("points")
-	if points != null:
+	if points != null and not game.get("cfg").get_meta("community_eliminate",false):
 		for flag: Object in points.get("points"):
 			if flag.get("holder") == team:
 				continue
@@ -101,7 +101,7 @@ func tick(battle: Node, game: Node, supply: Node, commander: Node, team: int, se
 		sectors[key] = _sector(game,supply,team,force,seats)
 	# Human-led teams have a single seat economy in Battle. The improved
 	# commander adds sector planning on top of it instead of buying twice.
-	if game.call("human_team", team):
+	if not opening.is_empty() or game.call("human_team", team):
 		return
 	var script: Script = supply.get_script()
 	var previous := int(script.get("ordering_force"))

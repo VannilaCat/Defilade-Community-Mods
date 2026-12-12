@@ -1,0 +1,3 @@
+mods/**/game/mods/** -text
+mods/bundle/english/** -text
+localization/zh-CN/game/Defilade-zh-CN/zh-tools.ps1 text eol=lf

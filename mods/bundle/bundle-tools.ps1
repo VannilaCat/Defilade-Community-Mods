@@ -177,7 +177,7 @@ function Test-CanWrite([string]$Directory) {
 
 function Assert-BundleEntry([string]$Relative) {
     if ($Relative -cmatch '\Amods/vehicle_codex/(?:codex_data\.gd|main\.gd|mod\.cfg)\z') { return }
-    if ($Relative -cin @('mods/russian_armor/bmpt.gd', 'mods/russian_armor/bmpt.glb', 'mods/russian_armor/bmpt-card.png', 'mods/russian_armor/bmpt-silhouette.png', 'mods/russian_armor/support_vehicle.gd', 'mods/russian_armor/himars_round.gd', 'mods/russian_armor/d30.glb', 'mods/russian_armor/d30-card.png', 'mods/russian_armor/d30-silhouette.png', 'mods/russian_armor/pantsir.glb', 'mods/russian_armor/himars.glb', 'mods/russian_armor/himars-card.png', 'mods/russian_armor/himars-silhouette.png', 'mods/russian_armor/pantsir-card.png', 'mods/russian_armor/pantsir-silhouette.png')) { return }
+    if ($Relative -cin @('mods/russian_armor/bmpt.gd', 'mods/russian_armor/bmpt.glb', 'mods/russian_armor/bmpt-card.png', 'mods/russian_armor/bmpt-silhouette.png', 'mods/russian_armor/support_vehicle.gd', 'mods/russian_armor/himars_round.gd', 'mods/russian_armor/d30.glb', 'mods/russian_armor/t64-card.png', 'mods/russian_armor/t64-preview.png', 'mods/russian_armor/t64-silhouette.png', 'mods/russian_armor/t64.gd', 'mods/russian_armor/t64.glb', 'mods/russian_armor/d30-card.png', 'mods/russian_armor/d30-silhouette.png', 'mods/russian_armor/pantsir.glb', 'mods/russian_armor/himars.glb', 'mods/russian_armor/himars-card.png', 'mods/russian_armor/himars-silhouette.png', 'mods/russian_armor/pantsir-card.png', 'mods/russian_armor/pantsir-silhouette.png')) { return }
     if ($Relative -cmatch '\Amods/ready_strength/(?:main\.gd|mod\.cfg)\z') { return }
     if ($Relative -cmatch '\Amods/china_armor_preview/(?:china_vehicle|voice_bank|china_radio|china_shouts)\.gd\z') { return }
     if ($Relative -cmatch '\Amods/china_armor_preview/assets/voices/(?:manifest\.json|(?<role>infantry|armour|artillery|aa|heli|heli_cold|shouts)/\k<role>_(?:select|move|attack|smoke|under_fire|spot_armour|kill|casualty)_0[1-5]\.wav)\z') { return }
@@ -325,6 +325,15 @@ function Write-Diagnostics {
     if ((Test-Path -LiteralPath $trainer -PathType Leaf) -and [IO.File]::ReadAllText($trainer) -match '(?im)^\s*enabled\s*=\s*false\b') {
         $lines += 'F8 修改器已关闭。请打开「调试工具」，运行「一键修复整合mod.bat」。'
     }
+    $languageConfig = Join-Path $target 'Defilade-zh-CN\settings.cfg'
+    if (-not $English -and (Test-Path -LiteralPath $languageConfig -PathType Leaf) -and
+            [IO.File]::ReadAllText($languageConfig) -notmatch '(?im)^\s*enabled\s*=\s*true\b') {
+        $lines += '汉化未开启。请用原整合包的「一键安装整合mod.bat」恢复中文设置。'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $target 'avrt.dll') -PathType Leaf)) {
+        $lines += '找不到 avrt.dll。请查看 Windows 安全中心的「保护历史记录」，核对隔离记录与发布包校验值。'
+    }
+    $lines += 'NVIDIA Vulkan 闪退时，可在 NVIDIA App → 图形 → 全局设置中将「Vulkan/OpenGL 现行方法」设为「优先在 DXGI 交换链上分层」。'
     foreach ($location in @('game\mods\ai_grace\main.gd', 'mods\mods\ai_grace\main.gd', 'Defilade-整合mod\game\mods\ai_grace\main.gd')) {
         if (Test-Path -LiteralPath (Join-Path $target $location) -PathType Leaf) {
             $lines += "发现文件夹套层 $location。正确位置为 mods\ai_grace\main.gd。"
@@ -504,7 +513,7 @@ try {
                     'mods/vehicle_reverse/main.gd', 'mods/direct_range/main.gd', 'mods/china_armor_preview/main.gd', 'mods/china_armor_preview/tracked_howitzer.gd', 'mods/defilade_sandbox/main.gd', 'mods/defilade_sandbox/mod.cfg') + $settings
                 $requiredFiles += 'mods/vehicle_codex/codex_data.gd', 'mods/vehicle_codex/main.gd', 'mods/vehicle_codex/mod.cfg'
                 $voiceBase = 'mods/china_armor_preview'
-                $requiredFiles += 'mods/direct_range/fire_priority.gd', 'mods/russian_armor/bmpt.gd', 'mods/russian_armor/bmpt.glb', 'mods/russian_armor/bmpt-card.png', 'mods/russian_armor/bmpt-silhouette.png', 'mods/russian_armor/support_vehicle.gd', 'mods/russian_armor/himars_round.gd', 'mods/russian_armor/d30.glb', 'mods/russian_armor/d30-card.png', 'mods/russian_armor/d30-silhouette.png', 'mods/russian_armor/himars.glb', 'mods/russian_armor/himars-card.png', 'mods/russian_armor/himars-silhouette.png', 'mods/russian_armor/pantsir-card.png', 'mods/russian_armor/pantsir-silhouette.png', 'mods/russian_armor/pantsir.glb', 'mods/defilade_lan/objective_markers.gd'
+                $requiredFiles += 'mods/direct_range/fire_priority.gd', 'mods/russian_armor/bmpt.gd', 'mods/russian_armor/bmpt.glb', 'mods/russian_armor/bmpt-card.png', 'mods/russian_armor/bmpt-silhouette.png', 'mods/russian_armor/support_vehicle.gd', 'mods/russian_armor/himars_round.gd', 'mods/russian_armor/d30.glb', 'mods/russian_armor/t64-card.png', 'mods/russian_armor/t64-preview.png', 'mods/russian_armor/t64-silhouette.png', 'mods/russian_armor/t64.gd', 'mods/russian_armor/t64.glb', 'mods/russian_armor/d30-card.png', 'mods/russian_armor/d30-silhouette.png', 'mods/russian_armor/himars.glb', 'mods/russian_armor/himars-card.png', 'mods/russian_armor/himars-silhouette.png', 'mods/russian_armor/pantsir-card.png', 'mods/russian_armor/pantsir-silhouette.png', 'mods/russian_armor/pantsir.glb', 'mods/defilade_lan/objective_markers.gd'
                 foreach ($model in @('99ag','ztz20','zbl08ag','pgz09ag','scud','ms2017','plz05ag','z10ag','z20')) {
                     $requiredFiles += "$voiceBase/assets/silhouettes/$model.png"
                 }
@@ -540,11 +549,17 @@ try {
                         $fixed = [regex]::Replace($cfg, '(?im)^([ \t]*enabled[ \t]*=[ \t]*)false\b', '${1}true')
                         if ($fixed -cne $cfg) { Set-ManagedFile $path ([Text.Encoding]::UTF8.GetBytes($fixed)) }
                     }
-                    if ($relative -eq 'Defilade-zh-CN/settings.cfg' -and ($English -or ($edition -eq 'bundle' -and $old.language -eq 'en'))) {
+                    if ($relative -eq 'Defilade-zh-CN/settings.cfg' -and ($English -or $edition -eq 'bundle' -or $LocalizationOnly)) {
                         $cfg = [IO.File]::ReadAllText($path)
                         $enabled = if ($English) { 'false' } else { 'true' }
-                        $fixed = [regex]::Replace($cfg, '(?im)^([ \t]*enabled[ \t]*=[ \t]*)(?:true|false)\b', ('${1}' + $enabled))
-                        if ($fixed -cne $cfg) { Set-ManagedFile $path ([Text.Encoding]::UTF8.GetBytes($fixed)) }
+                        $pattern = '(?im)^([ \t]*enabled[ \t]*=[ \t]*)(?:true|false)\b'
+                        if (-not [regex]::IsMatch($cfg, $pattern)) {
+                            $backup = Get-ManagedPath ('.defilade-zh-settings-' + [Guid]::NewGuid().ToString('N') + '.bak')
+                            Set-ManagedFile $backup ([IO.File]::ReadAllBytes($path))
+                            $cfg = [Text.Encoding]::UTF8.GetString($files[$relative])
+                        }
+                        $fixed = [regex]::Replace($cfg, $pattern, ('${1}' + $enabled))
+                        if ($fixed -cne [IO.File]::ReadAllText($path)) { Set-ManagedFile $path ([Text.Encoding]::UTF8.GetBytes($fixed)) }
                     }
                     continue
                 }
@@ -562,6 +577,9 @@ try {
             }
             if ((Get-FileDigest $loader) -ne $hashes['avrt.dll']) { Set-ManagedFile $loader $files['avrt.dll'] }
             try { Unblock-File -LiteralPath $loader -ErrorAction SilentlyContinue } catch {}
+            if ((Get-FileDigest $loader) -ne $hashes['avrt.dll']) {
+                throw 'avrt.dll 安装后校验失败。请打开 Windows 安全中心的「保护历史记录」，检查该文件是否被隔离，核对官方发布包校验值后重新安装。'
+            }
             if ($old.loader -and (Get-FileDigest $pausedLoader) -eq $old.loader) { Set-ManagedFile $pausedLoader $null }
             $language = if ($English) { 'en' } elseif ($edition -eq 'bundle') { 'zh' } else { $old.language }
             $record = @{ format = 1; files = $managed; loader = $hashes['avrt.dll']; icu = $ownedIcu; language = $language } | ConvertTo-Json
@@ -608,6 +626,7 @@ try {
         Write-Host '请把 ZIP 解压到路径较短的文件夹，例如桌面的 DefiladeMod。'
     } elseif ($baseError -is [UnauthorizedAccessException]) {
         Write-Host '请检查报错文件的写入权限、只读属性和 Windows 安全中心的拦截记录。'
+        Write-Host '如提示 avrt.dll 被隔离，请在 Windows 安全中心的「保护历史记录」核对该文件与发布包，再运行一键安装脚本。'
     } elseif ($baseError -is [IO.IOException] -and ($baseError.HResult -band 0xffff) -in @(32, 33)) {
         Write-Host '文件正在被占用。退出游戏或释放报错文件后再安装。'
     }

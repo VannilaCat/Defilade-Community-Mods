@@ -137,7 +137,7 @@ func _check_blocked(game: Node, command: Node) -> Dictionary:
 	var at: Vector3 = command.call(&"_area_at")
 	if not at.is_finite():
 		return {"blocked": false, "zones": []}
-	var extra_gap := _extra_gap_for(command)
+	var extra_gap := 2.0 if Engine.has_meta("plots293") else _extra_gap_for(command)
 	var bld_half := maxf(float(command.call(&"_area_pad")) * 0.5, 2.0)
 	var zones := _base_zones(game, extra_gap)
 	var hit_idx := -1
@@ -257,4 +257,6 @@ func _input(event: InputEvent) -> void:
 		var audio: Object = game.get("audio")
 		if audio != null and audio.has_method(&"play"):
 			audio.call(&"play", "ui_tick", Vector3.ZERO, 0.75, -8.0)
+		if Engine.has_meta("community_build_rotation"):
+			Engine.get_meta("community_build_rotation").call("reset_pointer", command)
 		get_viewport().set_input_as_handled()

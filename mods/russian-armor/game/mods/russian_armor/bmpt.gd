@@ -53,7 +53,7 @@ func max_hp() -> float:
 	return 340.0
 
 func ricochet_chance(from: Vector3) -> float:
-	if dead or armour_multiplier(from) != FACE_FRONT:
+	if has_meta("plate296") or dead or armour_multiplier(from) != FACE_FRONT:
 		return 0.0
 	return float(RICOCHET_CHANCE[Kind.T72]) * pow(RICOCHET_FATIGUE, float(deflections()))
 
@@ -95,7 +95,11 @@ func _setup_model() -> void:
 		var exit := model.find_child(pattern,true,false) as Node3D
 		if exit != null: grenade_exits.append(exit)
 	var stock := get_node_or_null("Model") as Node3D
-	if stock != null: stock.hide()
+	if stock != null:
+		stock.hide()
+		# Native death can detach a mesh from its hidden parent.
+		for donor: MeshInstance3D in stock.find_children("*","MeshInstance3D",true,false):
+			donor.layers = 0
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
@@ -113,7 +117,10 @@ func _ifv_fire(at: Vector3) -> void:
 		for index in shots:
 			if _mg_belt <= 0: break
 			_mg_muzzle = cannon_exits[index]
+			var old_pos := _mg_muzzle.position
+			_mg_muzzle.position.z = -minf(2.8, global_position.distance_to(at)*0.45)
 			super._ifv_fire(at)
+			_mg_muzzle.position = old_pos
 		_mg_muzzle = original
 	_mg_cd *= CANNON_INTERVAL_FACTOR
 	if _mg_belt == 0:

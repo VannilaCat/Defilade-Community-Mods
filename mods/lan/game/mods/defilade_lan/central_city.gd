@@ -28,6 +28,7 @@ static func set_corridor_limits(half_z: float) -> void:
 
 
 static func reset_corridor() -> void:
+	plots_reset()
 	set_corridor_limits(0.0)
 	var arena_script := load("res://scripts/world/arena.gd") as Script
 	if arena_script != null:
@@ -145,7 +146,6 @@ static func panel_storeys(reach: float, seed_value: int) -> int:
 static func finish_plot(at: Vector3, size: Vector2, seed_value: int, front: int, _storeys: int,
 		church: bool, arena: Node, plot: RefCounted) -> void:
 	if plot.get("reach") < 0.77 and not church:
-		arena.call("_yard", plot)
 		return
 	var house := load("res://scripts/world/village_house.gd") as Script
 	var frontage: Vector2 = plot.get("front")
@@ -154,7 +154,6 @@ static func finish_plot(at: Vector3, size: Vector2, seed_value: int, front: int,
 	var max_depth := size.y if along.x != 0.0 else size.x
 	var look: Dictionary = house.call("deal_hall", seed_value, max_width, max_depth) if church else house.call("deal", seed_value, max_width, max_depth, 1)
 	if look.is_empty():
-		arena.call("_yard", plot)
 		return
 	house.call("orient", look, along, -frontage)
 	var ab: Vector2 = house.call("size_ab", look)
@@ -289,6 +288,8 @@ static func clear_plot(rect: Rect2, expanded: bool) -> bool:
 
 
 static func sites(game: Node, clear: Callable) -> Array:
+	if String(game.cfg.mapgen).begins_with("DEFI_CENTRAL_CITY_P"):
+		return [[Vector3.ZERO,"A",-1,-1,0.0,24.0,"中岛"]]
 	var corridor := is_corridor_cfg(game.cfg)
 	var expanded: bool = game.cfg.mapgen == HUGE
 	_corridor_half_z = corridor_half_z_of(game.cfg) if corridor else 0.0
@@ -369,3 +370,159 @@ static func _open_site(game: Node, clear: Callable, taken: Array[Vector3], centr
 			if maxf(absf(point.x), absf(point.z)) <= limit and clear.call(game, point, taken, false):
 				return point
 	return Vector3.INF
+
+# The room serializes size, layout and crossings. Both peers build the same
+# coastline locally. No terrain data or motion packets are sent by this script.
+const PLOT_HALF_WIDTH := 16.0
+const HUB_RADIUS := 128.0
+
+# Intersect a radial approach with the four pairs of parallel octagon edges.
+static func _hub_shore(x: float, z: float) -> float:
+	return HUB_RADIUS/maxf(maxf(absf(x),absf(z)),(absf(x)+absf(z))/sqrt(2.0))
+
+static func _hub_outline() -> PackedVector2Array:
+	var r := HUB_RADIUS
+	var t := r*(sqrt(2.0)-1.0)
+	return PackedVector2Array([Vector2(-t,-r),Vector2(t,-r),Vector2(r,-t),Vector2(r,t),
+		Vector2(t,r),Vector2(-t,r),Vector2(-r,t),Vector2(-r,-t)])
+
+static func plots_reset() -> void:
+	if not Engine.has_meta("plots293"):
+		return
+	Engine.remove_meta("plots293")
+	(load("res://scripts/world/water.gd") as Script).set("next_coast", PackedVector2Array())
+
+static func _plot_square(p: Vector2, h: float) -> PackedVector2Array:
+	return PackedVector2Array([p+Vector2(-h,-h),p+Vector2(h,-h),p+Vector2(h,h),p+Vector2(-h,h)])
+
+static func plots_setup(cfg: Object, layout: int, grass: int, count: int, ffa: bool, size: int, bridges: bool) -> void:
+	reset_corridor()
+	var side := 65.0 if size == 2 else 75.0
+	var radius := float({4:280,6:392,8:502}[count]) + (size-2)*8.0
+	var half := ceilf(radius+side+24.0)
+	var seed_id := 293000 + count*100 + size*10 + int(bridges) + 2*int(ffa)
+	var homes: Array[Vector3] = []
+	var starts: Array[Vector3] = []
+	var hub := _hub_outline()
+	var coast := hub.duplicate()
+	var seats := {}
+	var dummy := {}
+	if not bridges:
+		coast.append(coast[0])
+	for i in count:
+		var unit := Vector2.from_angle(TAU*i/count + (PI*0.25 if count == 4 else 0.0))
+		var p := (unit*radius).snapped(Vector2(0.01,0.01))
+		var home := Vector3(p.x,0,p.y)
+		homes.append(home)
+		var key := Vector2i(i,0) if ffa else Vector2i(int(i/(count/2)),i%(count/2))
+		seats[key] = home
+		if key.y == 0:
+			starts.append(home)
+		var square := _plot_square(p,side)
+		if bridges:
+			var offset := unit.orthogonal()*PLOT_HALF_WIDTH
+			var base := unit*48.0
+			var axis := maxf(absf(unit.x),absf(unit.y))
+			var a := unit*(_hub_shore(unit.x,unit.y)-2.0)
+			var b := unit*(radius-side/axis+2.0)
+			var tip := offset*1.375
+			var road := PackedVector2Array([base-tip,a-tip,a+unit*23.0-offset,b-unit*23.0-offset,b-tip,p-tip,p+tip,b+tip,b-unit*23.0+offset,a+unit*23.0+offset,a+tip,base+tip])
+			coast = Geometry2D.merge_polygons(coast,road)[0]
+			coast = Geometry2D.merge_polygons(coast,square)[0]
+		else:
+			# Closed rings joined by virtual edges, skipped in both passes of WaterNet.
+			dummy[coast.size()-1] = true
+			coast.append_array(square)
+			coast.append(square[0])
+	if not bridges:
+		dummy[coast.size()-1] = true
+	Engine.set_meta("plots293",{"hub":hub,"cover":plots_cover,"blocked":plots_blocked,"homes":homes,"seats":seats,"bridges":bridges,"half":half,"side":side,"dummy":dummy,"seed":seed_id,"coast":coast,"starts":starts})
+	if cfg != null:
+		cfg.set("layout",layout)
+		cfg.set("style",grass)
+		cfg.set("mapgen","DEFI_CENTRAL_CITY_P"+str(seed_id))
+		cfg.set("map_seed",seed_id)
+	(load("res://scripts/world/arena.gd") as Script).set("next_spawns",starts)
+	(load("res://scripts/world/water.gd") as Script).set("next_coast",coast)
+
+
+static func plots_blocked(at: Vector3, margin: float) -> bool:
+	var info: Dictionary = Engine.get_meta("plots293")
+	if not info.bridges:
+		return false
+	for home: Vector3 in info.homes:
+		var dir := home.normalized()
+		var along := at.dot(dir)
+		var shore := home.length()-float(info.side)/maxf(absf(dir.x),absf(dir.z))
+		if along > _hub_shore(dir.x,dir.z)-margin-11.0 and along < shore+margin+10.0 and absf(at.dot(dir.cross(Vector3.UP))) < PLOT_HALF_WIDTH+margin:
+			return true
+	return false
+
+static func plots_cover(arena: Node) -> void:
+	arena.flags.append(Vector3.ZERO)
+	# A ring of single-storey depots in the gaps between approach lanes.
+	# Keep the entire playable plot free for construction.
+	var info: Dictionary = Engine.get_meta("plots293")
+	for i in info.homes.size():
+		var home: Vector3 = info.homes[i]
+		var outward := home.normalized().rotated(Vector3.UP, PI/info.homes.size())
+		var flank := outward.cross(Vector3.UP)
+		var anchor := (outward*99.0).snapped(Vector3.ONE*0.01)
+		var bounds := Vector2(10,12) if absf(outward.z)>absf(outward.x) else Vector2(12,10)
+		await arena.call("spawn_building",anchor,bounds,int(info.seed)+i,-1,1)
+		for sign_side: float in [-1.0,1.0]:
+			var p := outward*54.0+flank*sign_side*4.0
+			var size := Vector3(4.8,1.05,1.6) if absf(outward.z)>absf(outward.x) else Vector3(1.6,1.05,4.8)
+			arena.call("_add_box",p,size,arena.get("_mat_low"))
+			var yard := outward*80.0+flank*sign_side*11.0
+			var parapet := Vector3(1.2,1.2,6.0) if absf(outward.z)>absf(outward.x) else Vector3(6.0,1.2,1.2)
+			arena.call("_add_box",yard,parapet,arena.get("_mat_wall2"))
+	if info.bridges:
+		_plot_roads(arena,info)
+
+# Batch the paving and markings in a single non-colliding mesh. Only pave
+# the level crown, leaving the sloped banks and the natural shoulders bare.
+static func _plot_roads(arena: Node, info: Dictionary) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var asphalt := Color("666861").srgb_to_linear()
+	var shoulder := Color("83847b").srgb_to_linear()
+	var stripe := Color("e5dcb9").srgb_to_linear()
+	var amber := Color("ddb15b").srgb_to_linear()
+	for home: Vector3 in info.homes:
+		var axis := home.normalized()
+		var side := axis.cross(Vector3.UP)
+		var k := maxf(absf(axis.x),absf(axis.z))
+		var start := _hub_shore(axis.x,axis.z)-11.0
+		var end := home.length()-float(info.side)/k+11.0
+		var mid := axis*((start+end)*0.5)
+		var run := axis*(end-start)
+		_plot_strip(surface,mid,run,side*13.0,asphalt)
+		for sign_side: float in [-1.0,1.0]:
+			var edge := side*sign_side
+			_plot_strip(surface,mid+edge*7.0,run,side,shoulder)
+			_plot_strip(surface,mid+edge*6.1+Vector3.UP*0.015,run,side*0.2,stripe)
+			for endpoint: float in [start+1.0,end-1.0]:
+				for n in 3:
+					_plot_strip(surface,axis*endpoint+edge*(1.6+1.6*n)+Vector3.UP*0.015,axis*1.3,side*0.7,amber)
+		var marks := maxi(1,roundi((end-start)/9.0))
+		for j in marks:
+			var p := axis*lerpf(start,end,(j+0.5)/marks)
+			_plot_strip(surface,p+Vector3.UP*0.015,axis*4.0,side*0.25,amber)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := MeshInstance3D.new()
+	mesh.name = "PlotCauseways"
+	mesh.mesh = surface.commit()
+	mesh.material_override = mat
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arena.add_child(mesh)
+
+static func _plot_strip(surface: SurfaceTool, at: Vector3, length: Vector3, width: Vector3, paint: Color) -> void:
+	var a := at+Vector3.UP*0.065-(length+width)*0.5
+	surface.set_color(paint)
+	surface.set_normal(Vector3.UP)
+	for p: Vector3 in [a,a+length,a+width,a+width,a+length,a+length+width]:
+		surface.add_vertex(p)

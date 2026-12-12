@@ -28,7 +28,7 @@ func update(battle: Node, game: Node, supply: SupplyNet, commander: Node, team: 
 	if not _seats.has(key):
 		var seed_value := int(game.get("cfg").get("map_seed"))
 		var flags: Array[Vector3] = []
-		if supply.points != null:
+		if supply.points != null and not game.get("cfg").get_meta("community_eliminate",false):
 			for flag in supply.points.points:
 				flags.append(flag.at)
 		var axis: Vector3 = (game.call("inward_of", team) as Vector3).cross(Vector3.UP)
@@ -40,15 +40,16 @@ func update(battle: Node, game: Node, supply: SupplyNet, commander: Node, team: 
 			rank += int(bool(mask & (1 << slot)))
 		var slot_seed := absi(hash(Vector2i(seed_value, team))) + rank
 		_seats[key] = {"phase": Phase.HOME_TRANSPORT, "since": now, "start": now, "target": Vector3.INF,
-			"retry_at": 0.0, "front": null, "flag": flags[slot_seed % flags.size()] if not flags.is_empty() else origin * 0.4,
+			"retry_at": 0.0, "front": null, "flag": flags[slot_seed % flags.size()] if not flags.is_empty() else battle.get("_operations").call("_sector", game, supply, team, force, maxi(1, supply.forces_of(team))),
 			"style": slot_seed % 3, "rng": slot_seed, "unlocked": false, "cards": 0, "digger_buys": 0}
 	var plan: Dictionary = _seats[key]
 	var forward: Fob
 	for base: Fob in bases:
-		if base != home and base.force == force:
+		if base != home and battle.call("_force_matches",base,team,force):
 			forward = base
 			break
 	plan.front = forward
+	plan.staking298 = false
 	var digger := _digger(battle, game, team, force)
 	var elapsed := now - float(plan.since)
 	var flag_at: Vector3 = plan.flag
@@ -108,7 +109,7 @@ func update(battle: Node, game: Node, supply: SupplyNet, commander: Node, team: 
 				_fill_trucks(supply, commander, bases, team)
 				if bases.size() >= 3 or supply.at_base_cap(team):
 					plan.phase = Phase.COMBINED_ARMS
-				elif plan.get("factory_started", false) and construction == null:
+				elif construction == null and (forward == null or plan.get("factory_started",false) or (barracks_ready and supply.balance(team,force) > supply.fob_price(team)+850.0)) and (forward == null or _linked_posts(supply,forward,team,force) > 0 or now - float(plan.start) > 345.0):
 					construction = _stake_forward(battle, game, supply, home, forward if forward != null else home, digger, team, force, contacts, plan, true)
 		if int(plan.style) == Style.HOME_BARRACKS_RUSH and int(plan.cards) > 0 and now - float(plan.start) < 170:
 			for squad: Node in squads:
@@ -119,12 +120,35 @@ func update(battle: Node, game: Node, supply: SupplyNet, commander: Node, team: 
 				plan.rush_reinforcements = int(plan.get("rush_reinforcements", 0)) + 1
 				squad.set_meta("community_opening_rush_until", now + 30)
 				squad.call("order_move", flag_at)
-	if int(plan.phase) >= Phase.THIRD_BASE and construction == null and now >= float(plan.get("next_line",0.0)):
+	var link_base := forward
+	if forward != null and _linked_posts(supply,forward,team,force) >= 2:
+		link_base = null
+		for other: Fob in bases:
+			if other != home and other != forward and battle.call("_force_matches",other,team,force) and _linked_posts(supply,other,team,force) < 2:
+				link_base = other
+				break
+	if link_base != null and not plan.staking298 and supply.balance(team,force) >= RtsSettings.cost(CommandLayer.Tool.OUTPOST) + (240 if link_base!=forward else 0):
+		var pending: Fob
+		for post: Fob in supply.posts:
+			if is_instance_valid(post) and post.team==team and not post.built and post.hp>0.0 and post.outpost!=null and battle.call("_force_matches",post,team,force):
+				pending = post
+				break
+		var links: Array[Node3D] = [link_base]
+		if pending == null and (construction == null or (construction is Facility and construction.get("kind") == Facility.Kind.HELIPAD)):
+			pending = battle.call("_place_allied_outpost", game, supply, links, team, force)
+		if pending != null and (construction == null or (construction is Facility and construction.get("kind") == Facility.Kind.HELIPAD)):
+			construction = pending
+	var works_phase: bool = int(plan.phase) >= Phase.THIRD_BASE or (int(plan.phase) == Phase.FORWARD_DEFENCES and forward != null and is_instance_valid(barracks) and barracks.built)
+	if works_phase and digger == null and home != null and not plan.staking298 and construction == null and now >= float(plan.get("buy_next298",0.0)) and supply.balance(team,force) >= 900.0 and (home.force == force or supply.forces_of(team)==1):
+		plan.buy_next298 = now+80.0
+		if DiggerWork.enabled and home.digger_train_t < 0.0 and DiggerBook.buy(supply,team,home) != null:
+			plan.digger_buys += 1
+	if works_phase and construction == null and not plan.staking298 and now >= float(plan.get("next_line",0.0)) and (digger != null or squads.any(func(s:Node)->bool:return s.has_meta("community_construction_detail"))):
 		plan.line_mode = true
 		if _dig_arc(battle, game, supply, team, digger, squads, plan):
 			plan.erase("front_line")
 			plan.line_serial = int(plan.get("line_serial",0)) + 1
-			plan.next_line = now + 18.0
+			plan.next_line = now + 7.0
 		elif not plan.has("front_line") and int(plan.get("brush_attempt",0)) >= 5:
 			plan.brush_attempt = 0
 			plan.line_serial = int(plan.get("line_serial",0)) + 1
@@ -211,7 +235,7 @@ static func _post_recruit(supply: SupplyNet, team: int, force: int, front: Fob, 
 	if supply.balance(team, force) < 180.0:
 		return
 	for post: Fob in supply.posts:
-		if not is_instance_valid(post) or post.team != team or post.force != force or not post.built or post.hp <= 0 or post.outpost == null:
+		if not is_instance_valid(post) or post.team != team or (post.force != force and not (post.force < 0 and force == 0 and supply.forces_of(team) == 1)) or not post.built or post.hp <= 0 or post.outpost == null:
 			continue
 		if post.outpost.link == null or post.outpost.link.to != front or not post.outpost.link.fed() or post.outpost.runners == null:
 			continue
@@ -245,7 +269,20 @@ static func _dig_arc(battle: Node, game: Node, supply: SupplyNet, team: int, veh
 		var half_size := float(game.get("arena").get("half"))
 		var origin := flag + back * (20.0 + float(attempt % 3) * 5.0)
 		var path := PackedVector2Array()
-		if later:
+		if later and serial % 2 == 1:
+			# Alternate the original cross-map lines with connected extensions.
+			var tip: Vector3 = plan.get("tip298",flag + back * 24.0)
+			var heading := -back
+			if heading.is_zero_approx():
+				heading = game.call("inward_of",team)
+			var bend := float([0,1,-1,2,-2][attempt%5])
+			var length := 32.0 if attempt < 3 else 21.0
+			for i in 6:
+				var t := float(i)/5.0
+				var pt := tip + heading * (length*t) + side * (bend*9.0*t + float(i%2)*2.5)
+				path.append(Vector2(pt.x,pt.z))
+		elif later:
+			serial = int(serial / 2)
 			var lane := serial % 5
 			if serial >= 5:
 				var along := side * (1.0 if serial % 2 else -1.0)
@@ -275,6 +312,10 @@ static func _dig_arc(battle: Node, game: Node, supply: SupplyNet, team: int, veh
 		for pt in path:
 			if maxf(absf(pt.x),absf(pt.y)) > half_size - 8.0 or not battle.call("_clear_base_lane",supply,Vector3(pt.x,0,pt.y),4.0):
 				return false
+		if later and vehicle != null and supply.river != null:
+			for sample in path:
+				if not battle.call("_dry_drive",supply,vehicle,Vector3(sample.x,0.0,sample.y)):
+					return false
 		var face := TrenchBrush.enemy_front(game.get("arena"), team)
 		var fit := TrenchFit.new(trench, team)
 		fit.begin()
@@ -285,6 +326,8 @@ static func _dig_arc(battle: Node, game: Node, supply: SupplyNet, team: int, veh
 		var piece: PackedVector2Array = pieces[0]
 		if piece.size() < 2 or (not later and piece[0].distance_to(piece[-1]) > 2.5):
 			return false
+		if later and piece[0].distance_to(piece[-1]) < 12.0:
+			return false
 		var price := TrenchBrush.sections(piece).size() * RtsSettings.cost(CommandLayer.Tool.TRENCH)
 		if supply.balance(team) < price + (160 if later else 0):
 			return false
@@ -294,6 +337,11 @@ static func _dig_arc(battle: Node, game: Node, supply: SupplyNet, team: int, veh
 		if price > 0:
 			supply.spend(team, price)
 		plan[key] = id
+		if later:
+			plan.work_time298 = now
+			plan.work_done298 = 0
+			if int(plan.get("line_serial",0))%2 == 1:
+				plan.end298 = Vector3(piece[-1].x,0,piece[-1].y)
 		plan.brush_attempt = 0
 		plan.dug_at = Vector3(piece[0].x,0,piece[0].y)
 		stroke = trench.strokes[id]
@@ -301,12 +349,26 @@ static func _dig_arc(battle: Node, game: Node, supply: SupplyNet, team: int, veh
 	if not later and done > int(plan.get("arc_done",0)):
 		plan.arc_done = done
 		plan.arc_progress = now
+	if later and done > int(plan.get("work_done298",0)):
+		plan.work_time298 = now
+		plan.work_done298 = done
 	if done >= stroke.spans.size():
+		if later and plan.has("end298"):
+			plan.tip298 = plan.end298
+			plan.follow298 = now + 35.0
+			plan.erase("end298")
 		if not later and is_instance_id_valid(int(plan.get("rush",0))):
 			var sq := instance_from_id(int(plan.rush)) as Squad
 			if sq != null:
 				sq.order_move(plan.dug_at)
 		return true
+	if later and now - float(plan.get("work_time298",now)) > 100.0:
+		# Resume the paid stroke after another job instead of buying duplicates.
+		plan.next_line = now + 20.0
+		plan.work_time298 = now
+		if vehicle != null and vehicle.digger != null and vehicle.digger.order_stroke_id == id:
+			vehicle.digger.on_order(vehicle.global_position)
+		return false
 	if vehicle != null and vehicle.digger != null:
 		if vehicle.digger.order_stroke_id != id:
 			vehicle.digger.order_stroke(id)
@@ -377,7 +439,7 @@ static func _work_with_digger(game: Node, site: Fob, vehicle: Vehicle, plan: Dic
 static func _linked_posts(supply: SupplyNet, front: Fob, team: int, force: int) -> int:
 	var count := 0
 	for post: Fob in supply.posts:
-		if not is_instance_valid(post) or post.team != team or post.force != force or not post.built or post.hp <= 0.0:
+		if not is_instance_valid(post) or post.team != team or (post.force != force and not (post.force < 0 and force == 0 and supply.forces_of(team) == 1)) or not post.built or post.hp <= 0.0:
 			continue
 		if post.outpost != null and post.outpost.link != null and post.outpost.link.to == front and post.outpost.link.fed():
 			count += 1
@@ -410,6 +472,7 @@ func _stake_forward(battle: Node, game: Node, supply: SupplyNet, home: Fob,
 	if not at.is_finite():
 		return null
 	if digger.global_position.distance_to(at) > STAKE_DISTANCE:
+		plan.staking298 = true
 		var left := digger.global_position.distance_to(at)
 		if left < float(plan.get("travel_left", INF)) - 3.0:
 			plan.travel_left = left
@@ -425,6 +488,9 @@ func _stake_forward(battle: Node, game: Node, supply: SupplyNet, home: Fob,
 		plan.target = Vector3.INF
 		plan.retry_at = now + 4.0
 		return null
+	plan.target = Vector3.INF
+	plan.erase("travel_since")
+	plan.erase("travel_left")
 	fob.set_meta("community_digger_fob", true)
 	return fob
 
@@ -447,13 +513,17 @@ func _site(battle: Node, game: Node, supply: SupplyNet, home: Fob,
 		for angle: float in [0.0, 0.29, -0.29, 0.58, -0.58, 0.87, -0.87, 1.2, -1.2, 1.55, -1.55]:
 			var at: Vector3 = battle.call("_clamp_arena", game, anchor.global_position + direction.rotated(Vector3.UP, angle) * radius)
 			var setback := (line - at).dot(front)
+			if not flank and game.get("cfg").get_meta("community_eliminate",false):
+				# Keep the supply hub on our side of the centre even when the assault sector is far beyond it.
+				setback = -at.dot(front)
 			if not flank and (at - home.global_position).dot(front) < 0.0:
 				continue
 			if not (battle.call("_nearest_enemy", at, contacts, 72.0) as Dictionary).is_empty():
 				continue
-			if not supply.placement_error(at, team, true).is_empty():
+			if not supply.placement_error(at, team, true).is_empty() or (supply.river != null and not battle.call("_dry_drive",supply,digger,at)):
 				continue
-			var cost := maxf(0.0, 20.0 - setback) * 5.0 + absf(at.distance_to(line) - 100.0) + digger.global_position.distance_to(at) * 0.30 + absf(angle) * 18.0
+			var target_gap := setback if not flank and game.get("cfg").get_meta("community_eliminate",false) else at.distance_to(line)
+			var cost := maxf(0.0, 20.0 - setback) * 5.0 + absf(target_gap - 100.0) + digger.global_position.distance_to(at) * 0.30 + absf(angle) * 18.0
 			if flank and supply.points != null:
 				var near_flag := INF
 				for flag in supply.points.points:
@@ -575,15 +645,35 @@ func plan_attacks(battle: Node, commander: Node, team: int, force: int, free: Ar
 	var plan: Dictionary = _seats[Vector2i(team, force)]
 	if now >= 210.0 + force * 5.0 and now >= float(_next_raid.get(team, 0.0)) and not plan.has("raid"):
 		_start_raid(battle, game, commander, team, force, free, plan, now)
-	if free.is_empty() or supply.points == null:
+	if free.is_empty():
 		return
+	# Let one spare squad occupy a completed extension, never an unfinished section.
+	if free.size() >= 2 and now < float(plan.get("follow298",0.0)):
+		var tip: Vector3 = plan.tip298
+		var escort := commander.call("_nearest",free,tip) as Squad
+		if is_instance_valid(escort) and not escort.in_contact() and escort.centre().distance_to(tip) < 130.0 and not escort.alive().any(func(m):return m.build_ordered or m.body.stowed()):
+			free.erase(escort)
+			plan.erase("follow298")
+			escort.set_meta("community_build_until",now+12.0)
+			commander.call("_assign",escort,{"task":RtsCommander.Task.CAPTURE,"at":tip,"ref":null,"score":1.0})
 	var tanks := _available_drives(commander, team, force, true)
 	if tanks.is_empty():
 		return
 	var objectives: Array[Vector3] = []
-	for point in supply.points.points:
-		if point.holder != team:
-			objectives.append(point.at)
+	if supply.points != null and not game.get("cfg").get_meta("community_eliminate",false):
+		for point in supply.points.points:
+			if point.holder != team:
+				objectives.append(point.at)
+	if objectives.is_empty():
+		var sector: Vector3 = battle.get("_operations").get("sectors").get(Vector2i(team,force),plan.flag)
+		for enemy: Fob in supply.fobs:
+			if is_instance_valid(enemy) and enemy.team != team and enemy.built and enemy.hp > 0.0 and not enemy.post:
+				objectives.append(enemy.global_position)
+		objectives.sort_custom(func(a: Vector3,b: Vector3): return a.distance_squared_to(sector)<b.distance_squared_to(sector))
+		if objectives.size()>1:
+			objectives.resize(1)
+		if objectives.is_empty():
+			objectives.append(sector)
 	var front: Vector3 = game.call("inward_of", team)
 	var flank := Vector3(-front.z, 0.0, front.x)
 	objectives.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.dot(flank) < b.dot(flank))
@@ -625,6 +715,8 @@ static func _available_drives(commander: Node, team: int, force: int, tanks: boo
 		if float(hull.get_meta("community_reverse_until", 0.0)) > float(game.get("sim_time")) or hull.factory_departing() or hull.hp < hull.max_hp() * 0.62 or hull.has_meta("community_service"):
 			continue
 		if tanks:
+			if hull.get_meta("community_planned_drive","") == "push" and hull.has_orders() and float(hull.get_meta("community_push_until",0.0)) > float(game.get("sim_time")):
+				continue
 			if (not hull.is_tank() and hull.variant != 12075 and not hull.has_method("_launch_grenades")) or hull.get_meta("community_planned_drive", "push") != "push":
 				continue
 		elif hull.has_meta("community_planned_drive") or not hull.is_transport() or hull.heli != null or hull.bay == null or hull.bay.aboard() > 0:
@@ -883,3 +975,81 @@ static func _order(battle: Node, game: Node, commander: Node, hull: Vehicle, at:
 	if hull.global_position.distance_squared_to(safe) > 13.0 * 13.0 and (not hull.has_orders() or hull.order_point().distance_squared_to(safe) > 18.0 * 18.0):
 		hull.order_to(safe)
 	commander.get("armour").call("note_order", hull)
+
+# Cross one radial road at a time. A captured hub opens the second leg.
+func island_route(p: Vector3, home: Vector3, enemy: Vector3, advance: bool, stop: float) -> Vector3:
+	var outer := home.normalized()
+	if not advance or not enemy.is_finite():
+		return outer*stop
+	var exit := enemy.normalized()
+	if p.length()>80.0 and p.dot(exit)<p.length()*0.94:
+		return outer*50.0
+	if p.dot(exit)<42.0:
+		return exit*55.0
+	return enemy-exit*35.0
+
+func island_move(v: Vehicle, dest: Vector3, now: float) -> void:
+	if v.factory_departing() or v.tracks_dead or v.global_position.distance_to(dest)<8.0:
+		return
+	if now<float(v.get_meta("plots_drive",0.0)) or (v.has_orders() and v.order_point().distance_to(dest)<12.0):
+		return
+	v.set_meta("plots_drive",now+6.0)
+	v.order_to(dest)
+
+func island_air(v: Vehicle, troops: Array[Node], home: Vector3, beach: Vector3, enemy: Vector3, now: float, serial: int) -> void:
+	if not v.heli.pad.is_finite() or now<float(v.get_meta("plots_flight",0.0)):
+		return
+	var pad: Vector3 = v.heli.pad
+	var stage := int(v.get_meta("plots_leg",0))
+	var lift := v.bay!=null and (serial==1 or v.kind==Vehicle.Kind.BLACKHAWK)
+	if stage==3:
+		if v.heli.airborne() or v.global_position.distance_to(pad)>15.0:
+			v.heli.land(pad)
+			v.set_meta("plots_flight",now+15.0)
+			return
+		v.set_meta("plots_leg",0)
+		v.set_meta("plots_flight",now+15.0)
+		return
+	if stage==2:
+		var landing: Vector3 = v.get_meta("plots_lz")
+		if v.global_position.distance_to(landing)<16.0 and not v.heli.airborne():
+			v.bay.unload(landing)
+			v.set_meta("plots_leg",3)
+			v.set_meta("plots_flight",now+5.0)
+		elif now>float(v.get_meta("plots_abort",0.0)):
+			v.set_meta("plots_leg",3)
+		else:
+			v.heli.land(landing)
+			v.set_meta("plots_flight",now+15.0)
+		return
+	if lift:
+		if v.bay.aboard()>0 and (not v.bay.has_claims() or stage==1):
+			v.bay.release_claims()
+			v.heli.land(beach)
+			v.set_meta("plots_lz",beach)
+			v.set_meta("plots_leg",2)
+			v.set_meta("plots_flight",now+15.0)
+			v.set_meta("plots_abort",now+105.0)
+			return
+		if v.bay.has_claims():
+			return
+		for sq: Squad in troops:
+			if sq.centre().distance_to(home)>80.0 or sq.alive().any(func(m):return m.body.stowed() or m.build_ordered or m.body.downed):
+				continue
+			var claimed := 0
+			for m: SoldierBrain in sq.alive():
+				if v.bay.free_seats()>0 and v.bay.order_aboard(m.body):
+					claimed+=1
+			if claimed>0:
+				troops.erase(sq)
+				sq.set_meta("community_build_until",now+35.0)
+				v.set_meta("plots_leg",1)
+				v.set_meta("plots_flight",now+22.0)
+				return
+		if v.kind==Vehicle.Kind.BLACKHAWK:
+			return
+	if enemy.is_finite():
+		v.heli.order_to(enemy+enemy.direction_to(home)*85.0+home.normalized().cross(Vector3.UP)*40.0)
+		v.set_meta("plots_leg",3)
+		v.set_meta("plots_flight",now+55.0)
+

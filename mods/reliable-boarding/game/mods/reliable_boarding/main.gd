@@ -60,11 +60,16 @@ func _ready() -> void:
 	else:
 		_hull_sizes = []
 	_compat = true
+	Engine.set_meta("community_restore_props", _restore_props)
 	Engine.set_meta("community_pack_weapon_team", _pack_weapon_team)
 	Engine.set_meta("community_board_walk", _walk_to_reserved_seat)
 	Engine.set_meta("community_queue_reboard", _queue_reboard)
 	Engine.set_meta("community_prepare_board", _prepare_board)
 	Engine.set_meta("community_clear_board", _clear_board_state)
+	Engine.set_meta("community_board_casualty", _board_casualty)
+	Engine.set_meta("community_pickup_selected_casualties", _pickup_selected_casualties)
+	Engine.set_meta("community_save_boarding_order", _save_boarding_order)
+	Engine.set_meta("community_leave_transport", _leave_transport)
 	_walk = load("res://scripts/ai/hull_walk.gd")
 	_brain = load("res://scripts/ai/soldier_brain.gd")
 	add_child(_actions)
@@ -223,6 +228,9 @@ func _prepare_board(bay: Node, body: Node3D, direct: bool, yields: bool) -> void
 	var claims: Dictionary = bay.get("claimed")
 	if not direct or not claims.has(body):
 		return
+	var drone: Object = body.get("drone_op")
+	if is_instance_valid(drone):
+		drone.call("stand_down")
 	var claim: Array = claims[body]
 	var was_direct := bool(claim[2])
 	var yielded: bool = bay.get("_yields").has(body) and bay.call("_his_since", body)
@@ -265,7 +273,37 @@ func _pack_weapon_team(body: Node3D) -> void:
 				var bay: Node = other.get_meta("boarding", null) if other.has_meta("boarding") else null
 				if other.get("carrier") != null or (is_instance_valid(bay) and bay.get("claimed").has(other)):
 					return
-		unit.call("dismantle")
+		if field == &"mortar_team":
+			unit.call("dismantle")
+			continue
+		unit.set("ordered", null)
+		unit.set("target", null)
+		unit.set("_after_pack", -1)
+		if unit.get("deployed"):
+			unit.call("_finish_packing")
+		else:
+			unit.call("_release_brains")
+			unit.call("_go", unit.get_script().get_script_constant_map().State.IDLE)
+		var prop: Node3D = unit.get("launcher")
+		if is_instance_valid(prop):
+			prop.hide()
+
+
+func _restore_props(unit: Node) -> void:
+	if not Thread.is_main_thread() or not unit.is_inside_tree() or unit.is_queued_for_deletion() or unit.get("deployed"):
+		return
+	if is_instance_valid(unit.get("launcher")) or not unit.call("_serviceable"):
+		return
+	for key: String in ["no1","no2"]:
+		var member: Node = unit.get(key)
+		if not is_instance_valid(member) or member.call("stowed") or member.get("dead"):
+			return
+	for key: String in ["drill1","drill2"]:
+		var rig: Object = unit.get(key)
+		if is_instance_valid(rig):
+			rig.call("detach")
+	unit.set("launcher", null)
+	unit.call("_build_props")
 
 
 # Player-directed seat reservations take precedence over automatic combat cover.
@@ -318,7 +356,7 @@ func _route_to_boarding(brain: Node, bay: Node) -> void:
 
 
 func _exit_tree() -> void:
-	for key: String in ["community_queue_reboard", "community_prepare_board", "community_clear_board"]:
+	for key: String in ["community_restore_props", "community_queue_reboard", "community_prepare_board", "community_clear_board", "community_board_casualty", "community_pickup_selected_casualties", "community_save_boarding_order", "community_leave_transport"]:
 		Engine.remove_meta(key)
 	if Engine.get_meta("community_board_walk", Callable()) == _walk_to_reserved_seat:
 		Engine.remove_meta("community_board_walk")
@@ -448,6 +486,7 @@ func _tick_claims(hull: Node3D, bay: Node, claims: Dictionary, seen_stall: Dicti
 
 	for s in claims.keys():
 		if not _on_foot(s, team):
+			bay.call("let_go", s)
 			continue
 		var c: Array = claims[s]
 		if c.size() < 3 or s.call("blast_helpless"):
@@ -455,6 +494,7 @@ func _tick_claims(hull: Node3D, bay: Node, claims: Dictionary, seen_stall: Dicti
 		if yields != null and yields.has(s) and bool(bay.call(&"_his_since", s)):
 			continue
 		if s.has_meta(&"boarding") and s.get_meta(&"boarding") != bay:
+			bay.call("let_go", s)
 			continue
 
 		# 保持有效登车预约不会因为路程远或排队而超过 22s 被原版静默取消
@@ -616,3 +656,64 @@ func _within_hull_gap(hull: Node3D, position: Vector3, gap: float) -> bool:
 	var offset_x := maxf(0.0, absf(local.x) - hull_size.x * 0.5)
 	var offset_z := maxf(0.0, absf(local.z) - hull_size.z * 0.5)
 	return absf(local.y) <= 2.4 and Vector2(offset_x, offset_z).length_squared() <= gap * gap
+
+
+func _pickup_selected_casualties(command: Node, hull: Node3D) -> int:
+	var squad: Node = command.call("selected_squad")
+	if not is_instance_valid(squad) or squad.get("team") != command.get("team"):
+		return 0
+	var supply: Node = command.get("game").get("supply")
+	if is_instance_valid(supply) and supply.call("split", squad.get("team")) and SupplyNet.squad_force(squad) != command.get("force"):
+		return 0
+	var bay: Node = hull.get("bay")
+	var count := 0
+	for brain: Node in squad.get("members"):
+		if not is_instance_valid(brain):
+			continue
+		var body: Node3D = brain.get("body")
+		if is_instance_valid(body) and body.get("downed") and _board_casualty(bay, body):
+			count += 1
+	return count
+
+
+func _board_casualty(bay: Node, body: Node3D) -> bool:
+	if not is_instance_valid(bay) or body.get("carrier") != null or body.get("dead") or body.get("surrendered"):
+		return false
+	var hull: Node3D = bay.get("vehicle")
+	if not is_instance_valid(hull) or hull.get("dead") or hull.get("team") != body.get("team") or not _same_seat(hull, body):
+		return false
+	if absf(float(hull.get("_speed"))) > GROUND_MAX_SPEED or not _within_hull_gap(hull, body.global_position, 3.2):
+		return false
+	var heli: Node = hull.get("heli")
+	if is_instance_valid(heli) and not heli.call("can_board"):
+		return false
+	body.set_meta("community_casualty_pickup", true)
+	var ok: bool = bay.call("embark", body, false, false)
+	body.remove_meta("community_casualty_pickup")
+	return ok
+
+
+func _save_boarding_order(body: Node3D) -> void:
+	var brain: Node = body.get("brain")
+	if not is_instance_valid(brain):
+		return
+	var squad: Node = brain.get("squad")
+	if is_instance_valid(squad) and squad.get("player") and squad.get("cmd") == Squad.Cmd.MOVE:
+		body.set_meta("community_board_order_at", squad.get("cmd_at"))
+
+
+func _leave_transport(body: Node3D) -> void:
+	if not body.has_meta("community_board_order_at"):
+		return
+	var old_at: Vector3 = body.get_meta("community_board_order_at")
+	body.remove_meta("community_board_order_at")
+	var brain: Node = body.get("brain")
+	if not is_instance_valid(brain):
+		return
+	var squad: Node = brain.get("squad")
+	if (not is_instance_valid(squad) or squad.get("cmd") != Squad.Cmd.MOVE
+			or not old_at.is_equal_approx(squad.get("cmd_at")) or squad.call("attack_moving")):
+		return
+	squad.set("cmd", Squad.Cmd.HOLD)
+	squad.set("cmd_at", body.global_position)
+	squad.get("waypoints").clear()

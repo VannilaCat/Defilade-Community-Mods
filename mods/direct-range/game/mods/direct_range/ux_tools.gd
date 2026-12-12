@@ -166,7 +166,8 @@ func _build_ui() -> void:
 		["右键敌军", "可靠右键攻击（修复步兵/载具右键误判为移动）"],
 		["右键己方运输车/直升机", "可靠登车 / 登机（含反坦克导弹/迫击炮武器组自动收起）"],
 		["Alt + 右键己方载具", "派工兵维修受损载具/直升机或补充驾驶员（与上车分离）"],
-		["按住 R + 右键", "装甲载具强制倒车撤离，保持正面装甲迎敌"],
+		["R → 左键 / F7", "指定倒车目标 / 沿原路撤回"],
+		["行动暗号 A/B/C", "选字母下令，再按一次解除录入，再按执行；菜单可清除队列"],
 		["选中火炮 → 烟幕射击", "榴弹炮/火箭炮指定落点发射三联烟幕墙（Esc 取消）"],
 		["基地红色缓冲圈", "建造模式自动显示基地/前哨禁建区，防堵门卡死"],
 	])
@@ -331,6 +332,9 @@ func _suppress_window_keeper(hold: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	var show_help := not _hide_help and not bool(Engine.get_meta("community_sandbox_toolbar", false))
+	if _top_btn.visible != show_help:
+		_top_btn.visible = show_help
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0 and is_instance_valid(_toast):
@@ -389,5 +393,5 @@ func _set_shortcut_hidden(hidden: bool, trainer: bool) -> void:
 	_save_window_cfg()
 
 func _apply_button_visibility() -> void:
-	_top_btn.visible = not _hide_help
+	_top_btn.visible = not _hide_help and not bool(Engine.get_meta("community_sandbox_toolbar", false))
 	Engine.set_meta("community_hide_trainer_button", _hide_trainer)

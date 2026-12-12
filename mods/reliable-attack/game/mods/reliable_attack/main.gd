@@ -46,6 +46,7 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_reticle)
 	add_child(_overlay)
 	_compat = true
+	Engine.set_meta(&"community_base_entry", _prefers_base_entry)
 	set_process(true)
 	set_process_input(true)
 	print("[可靠攻击] 已加载：修复步兵与载具右键敌军误判为移动。")
@@ -187,6 +188,10 @@ func _closer_friendly_under_mouse(game: Node, command: Node, enemy_dist: float) 
 
 
 func _find_enemy_target(game: Node, command: Node) -> Dictionary:
+	# The native right-click path handles garrisoning and capturing a base.
+	# Defer before doing broad screen-space picks near the capture target.
+	if _prefers_base_entry(command):
+		return {}
 	var cam: Camera3D = game.call(&"view_camera")
 	if cam == null:
 		return {}
@@ -263,6 +268,35 @@ func _find_enemy_target(game: Node, command: Node) -> Dictionary:
 		return {"target": inside_enemy, "dist": 26.0, "direct": false}
 
 	return {}
+
+
+func _exit_tree() -> void:
+	if Engine.get_meta(&"community_base_entry", Callable()) == _prefers_base_entry:
+		Engine.remove_meta(&"community_base_entry")
+
+
+func _prefers_base_entry(command: Node) -> bool:
+	if (command.get("selected_men") as Array).is_empty() or bool(command.call("_force_fire")):
+		return false
+	if command.call("_capture_target") != null:
+		return true
+	if not (command.get("selected_vehicles") as Array).is_empty():
+		return false
+	var game: Node = command.get("game")
+	var supply: Node = game.get("supply")
+	if not is_instance_valid(supply):
+		return false
+	var at: Vector3 = command.call("_ground_under_mouse")
+	if not at.is_finite():
+		return false
+	for base: Node3D in supply.get("fobs"):
+		if not is_instance_valid(base) or not base.get("built") or base.get("team") == command.get("team") or float(base.get("hp")) <= 0.0:
+			continue
+		var half: float = base.get_script().call("foot_half", bool(base.get("og")))
+		var delta := at - base.global_position
+		if maxf(absf(delta.x), absf(delta.z)) <= half + 1.5:
+			return true
+	return false
 
 
 func _raycast_enemy(cam: Camera3D, mp: Vector2, my_team: int) -> Node3D:

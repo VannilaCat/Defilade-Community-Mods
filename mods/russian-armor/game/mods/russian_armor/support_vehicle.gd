@@ -120,7 +120,11 @@ func _mount_visual() -> void:
 		radar_rest = visual_radar.basis
 		radar_axis = (visual_radar.get_parent_node_3d().global_basis.inverse()*global_basis.y).normalized()
 	var stock := get_node_or_null("Model") as Node3D
-	if stock != null: stock.hide()
+	if stock != null:
+		stock.hide()
+		# Native death can detach a mesh from its hidden parent.
+		for donor: MeshInstance3D in stock.find_children("*","MeshInstance3D",true,false):
+			donor.layers = 0
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)

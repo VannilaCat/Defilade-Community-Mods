@@ -55,6 +55,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	Engine.set_meta("community_ammo_ink", _ammo_ink)
+	Engine.set_meta("small_arms298", _small_arms298)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	set_process_unhandled_input(false)
@@ -73,6 +75,11 @@ func _ready() -> void:
 	var vehicle_data := vehicle.get_script_constant_map()
 	_vehicle_types = vehicle_data.get("Kind", {})
 	Engine.set_meta("community_tank_setup", _setup_tank)
+	Engine.set_meta("reg296",_register296)
+	Engine.set_meta("hit296",_impact296)
+	Engine.set_meta("grade296",_plate296)
+	Engine.set_meta("factor296",_factor296)
+	Engine.set_meta("community_tank_profile", _tank_profile)
 	_coax_range = float(vehicle_data.get("COAX_RANGE", 0.0))
 	_technical_aa = float(vehicle_data.get("TECH_AA_RANGE", 0.0))
 	var bmp := load("res://scripts/vehicles/bmp3_guns.gd") as Script
@@ -114,18 +121,37 @@ func _ready() -> void:
 
 func _setup_tank(hull: Node) -> void:
 	var kind := int(hull.get("kind"))
-	var model := str(hull.get_meta("china_type", ""))
+	var model := "t64" if hull.has_meta("community_t64") else str(hull.get_meta("china_type", ""))
+	var profile := _tank_profile(kind, model)
+	if profile != Vector3.ZERO:
+		hull.set_meta("community_reload", profile.x)
+		hull.set_meta("community_main_gun_impact", profile.y)
+		hull.set_meta("community_tank_ricochet", profile.z)
 	if model in ["99ag", "ztz20"]:
-		hull.set_meta("community_reload", 7.3 if model == "99ag" else 5.9)
 		hull.set_meta("community_cross_country", true)
 	elif kind == _vehicle_types.LEOPARD:
-		hull.set_meta("community_reload", 6.7)
 		hull.set_meta("community_cross_country", true)
 	elif model.is_empty() and kind in [_vehicle_types.T90, _vehicle_types.T72]:
-		hull.set_meta("community_reload", 7.6)
 		hull.set_meta("community_russian_tank", true)
 		var reverse: Array = _vehicle_script.get("REVERSE_SPEED")
 		hull.set_meta("community_reverse_scale", 1.0 / float(reverse[kind]))
+
+
+func _tank_profile(kind: int, model: String) -> Vector3:
+	# Base reload seconds, direct hit damage against hulls, frontal ricochet.
+	if model == "t64":
+		return Vector3(8.6, 142.0, 0.20)
+	if model == "99ag":
+		return Vector3(7.1, 193.0, 0.46)
+	if model == "ztz20":
+		return Vector3(5.9, 200.0, 0.49)
+	if kind == _vehicle_types.LEOPARD:
+		return Vector3(6.7, 174.0, 0.38)
+	if kind == _vehicle_types.T90:
+		return Vector3(7.6, 163.0, 0.33)
+	if kind == _vehicle_types.T72:
+		return Vector3(8.1, 150.0, 0.24)
+	return Vector3.ZERO
 
 
 func _group_sheaf_min(command: Node) -> float:
@@ -156,6 +182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _game() -> Node:
 	var game := get_tree().current_scene
+	if _lab297(game):return game
 	if game == null or not game.has_method(&"human_team") or game.get("supply") == null:
 		return null
 	var config: Object = game.get("cfg")
@@ -172,14 +199,16 @@ func _process(delta: float) -> void:
 	var game := _game()
 	var world := 0
 	if game != null:
-		world = (game.get("supply") as Node).get_instance_id()
+		world = (game.get("sandbox") as Node).get_instance_id() if _lab297(game) else (game.get("supply") as Node).get_instance_id()
+		_mist297(game)
 	if world != _world_id:
 		_clear_rings()
 		_restore_spacing()
 		_world_id = world
 	if game == null:
 		return
-	if _net.get("role") == 0:
+	_modules296(game)
+	if _net.get("role") == 0 and not _lab297(game):
 		if not _spacing.is_empty():
 			_apply_spacing(game)
 	else:
@@ -187,13 +216,14 @@ func _process(delta: float) -> void:
 	var command := game.get("command") as Node
 	if is_instance_valid(command):
 		_update_details(game,command)
-	if not _show_rings or not is_instance_valid(command):
+	if not _show_rings or (not is_instance_valid(command) and not _lab297(game)):
 		_clear_rings()
 		return
 	_update_rings(game, command)
 
 
 func _physics_process(dt: float) -> void:
+	if not get_tree().paused:_clock296+=dt
 	if not _compatible or _net == null or _net.call("is_client") or get_tree().paused:
 		return
 	_engage_timer -= dt
@@ -232,8 +262,17 @@ func _update_details(game: Node, command: Node) -> void:
 		column.add_child(_priority)
 	var lines := PackedStringArray()
 	var first_mode := -2
+	var rounds298 := 0
+	var capacity298 := 0
+	_ranges.mouse_filter=Control.MOUSE_FILTER_STOP
+	_ranges.tooltip_text=("耐久约 70% 观测下降，50% 机动下降，35% 装填变慢，15% 暂时停驶。工兵维修可逐级恢复。" if _ZH296 else "At about 70% HP vision falls, at 50% speed drops, at 35% reload slows and at 15% movement stops briefly. Engineers restore modules with HP.")
 	for hull: Node3D in command.get("selected_vehicles"):
-		if not _owned_unit(hull,int(game.get("player_team"))): continue
+		if not _owned_unit(hull,_team297(game,command)): continue
+		if hull.has_meta("plate296") and command.get("selected_vehicles").size()==1:lines.append(_panel296(hull))
+		if hull.has_method(&"grenade_range"):
+			rounds298 += int(hull.get("grenade_rounds"))
+			var ammo298: Object = hull.get("hull_ammo")
+			capacity298 += int(ammo298.get("shells_max")) if is_instance_valid(ammo298) else int(hull.get_script().get_script_constant_map().GRENADE_STOCK)
 		if _show_rings or hull.has_method(&"grenade_range"):
 			var bands := _vehicle_ranges(hull)
 			for radius: float in bands:
@@ -243,6 +282,8 @@ func _update_details(game: Node, command: Node) -> void:
 			var mode := int(hull.get_meta(&"community_fire_priority",0))
 			if first_mode == -2: first_mode = mode
 			elif first_mode != mode: first_mode = -1
+	if capacity298 > 0:
+		lines.insert(0, ("BMPT 榴弹余量  %d / %d" if _ZH296 else "BMPT grenades  %d / %d") % [rounds298,capacity298])
 	if _show_rings and lines.is_empty():
 		var longest := 0.0
 		for brain: Node in command.get("selected_men"):
@@ -273,7 +314,7 @@ func _priority_changed(mode: int) -> void:
 	var command: Node = game.get("command")
 	var session: Node = _net.get("session")
 	for hull: Node3D in command.get("selected_vehicles"):
-		if not _owned_unit(hull,int(game.get("player_team"))) or not _can_control(game,command,hull) or not _priority_script.call("eligible",hull):
+		if not _owned_unit(hull,_team297(game,command)) or not _can_control(game,command,hull) or not _priority_script.call("eligible",hull):
 			continue
 		if _net.call("is_client"):
 			if is_instance_valid(session) and session.has_meta("community_training_room"):
@@ -309,22 +350,42 @@ func _restore_spacing() -> void:
 
 func _update_rings(game: Node, command: Node) -> void:
 	var shown := {}
-	var team := int(game.get("player_team"))
-	for unit: Node3D in command.get("selected_vehicles"):
+	var lab:=_lab297(game)
+	var sb:Node=game.get("sandbox") if lab else null
+	var from_tray:bool=lab and (not sb.call("fighting") or not is_instance_valid(command) or (sb.call("tray_shown") and not sb.get("selected").is_empty()))
+	var team:=int(sb.get("side")) if from_tray else _team297(game,command)
+	var vehicles:Array=[]
+	var men:Array=[]
+	if from_tray:
+		for u:Node in sb.get("selected"):
+			if not is_instance_valid(u):continue
+			if u.has_method("weapon_range"):vehicles.append(u)
+			elif u.get("brain")!=null:men.append(u.get("brain"))
+	else:
+		vehicles=command.get("selected_vehicles")
+		men=command.get("selected_men")
+	var tent := command.get("selected_facility") as Node3D if not from_tray else null
+	if is_instance_valid(tent) and tent.get("team") == team and tent.get("kind") == tent.get_script().get_script_constant_map().Kind.MEDIC_TENT:
+		_show_ring(tent, tent.global_position, 170.0, Color(0.1,1.0,0.7,0.9), "救助 170 m", shown, 0)
+		_show_ring(tent, tent.global_position, 12.0, Color(0.4,1.0,0.5,0.9), "治疗 12 m", shown, 1)
+	for unit: Node3D in vehicles:
 		if shown.size() >= MAX_RINGS:
 			break
-		if not _owned_unit(unit, team) or unit.get("heli") != null or not unit.has_method(&"weapon_range"):
+		if not _owned_unit(unit, team) or (unit.get("heli") == null and not unit.has_method(&"weapon_range")):
 			continue
 		var bands := _vehicle_ranges(unit)
 		var label_row := 0
 		for radius: float in bands:
 			var band: Array = bands[radius]
 			var label := "%s · %s m" % [band[0], String.num(radius, 2)]
-			_show_ring(unit, unit.global_position, radius, band[1], label, shown, label_row)
+			var projected := unit.global_position
+			if unit.get("heli") != null:
+				projected.y = _ground297(projected) if lab else float(game.get("supply").call("ground_y",projected)) + 0.05
+			_show_ring(unit, projected, radius, band[1], label, shown, label_row)
 			label_row += 1
-	var squads: Array = command.call(&"held_squads")
+	var squads: Array = [] if from_tray else command.call(&"held_squads")
 	# The number-key selector remembers its last squad even after clicking the ground.
-	if command.get("squad_held"):
+	if not from_tray and command.get("squad_held"):
 		var keyed_squad: Node = command.call(&"selected_squad")
 		if is_instance_valid(keyed_squad) and not squads.has(keyed_squad):
 			squads.append(keyed_squad)
@@ -347,7 +408,7 @@ func _update_rings(game: Node, command: Node) -> void:
 			_show_ring(squad, centre, radius, Color(0.8, 0.96, 0.55, 0.9), "%d m" % roundi(radius), shown)
 		if at_k > 0.0:
 			_rocket_ring(squad,squad.call("centre"),shown,at_k)
-	for candidate: Node in command.get("selected_men"):
+	for candidate: Node in men:
 		if shown.size() >= MAX_RINGS:
 			break
 		if not is_instance_valid(candidate):
@@ -378,9 +439,11 @@ func _vehicle_ranges(unit: Node3D) -> Dictionary:
 	var kind := int(unit.get("kind"))
 	var heli: Node = unit.get("heli")
 	if heli != null:
-		if kind in [_vehicle_types.HIND,_vehicle_types.APACHE]:
+		if kind == _vehicle_types.BLACKHAWK:
+			_add_band(bands,"舱门机枪",88.0,MG_COLOUR)
+		elif kind in [_vehicle_types.HIND,_vehicle_types.APACHE]:
 			_add_band(bands,"机炮",float(heli.get("cannon_range")),GUN_COLOUR)
-			_add_band(bands,"火箭弹",float(heli.get("rocket_max")),MISSILE_COLOUR)
+			_add_band(bands,"火箭弹",float(heli.get("rocket_max")),GRENADE_COLOUR)
 			if int(heli.get("hellfires_max")) > 0:
 				var aircraft := heli.get_script() as Script
 				var atgm_range := float(aircraft.get_script_constant_map().get("HF_MAX", 0.0))
@@ -467,9 +530,7 @@ func _rocket_ring(unit: Node, centre: Vector3, shown: Dictionary, roof: float) -
 		_show_ring(unit,centre,stopped,GRENADE_COLOUR,"%s · %d m" % ["对静止车辆",roundi(stopped)],shown,2)
 
 
-func _infantry_radius(body: Node3D, team: int) -> float:
-	if not _owned_unit(body, team) or body.get("downed"):
-		return 0.0
+func _small_arms298(body: Node3D) -> float:
 	var spec := body.get("cls") as RefCounted
 	if spec == null:
 		return 0.0
@@ -482,6 +543,13 @@ func _infantry_radius(body: Node3D, team: int) -> float:
 	var brain := body.get("brain") as Node
 	if is_instance_valid(brain) and float(brain.get("roof_k")) > 1.0:
 		radius = maxf(radius, sight * float(brain.get("roof_k")) + _round_past)
+	return radius
+
+
+func _infantry_radius(body: Node3D, team: int) -> float:
+	if not _owned_unit(body, team) or body.get("downed"):
+		return 0.0
+	var radius := _small_arms298(body)
 	var atgm := body.get("atgm_team") as Node
 	if is_instance_valid(atgm) and atgm.get("no1") == body:
 		radius = maxf(radius, float(atgm.call(&"reach")))
@@ -533,8 +601,15 @@ func _clear_rings() -> void:
 
 
 func _exit_tree() -> void:
+	if Engine.has_meta("small_arms298"):Engine.remove_meta("small_arms298")
+	for key in ["reg296","hit296","grade296","factor296"]:
+		if Engine.has_meta(key):Engine.remove_meta(key)
+	if Engine.get_meta("community_ammo_ink", Callable()) == _ammo_ink:
+		Engine.remove_meta("community_ammo_ink")
 	if Engine.get_meta("community_tank_setup", Callable()) == _setup_tank:
 		Engine.remove_meta("community_tank_setup")
+	if Engine.get_meta("community_tank_profile", Callable()) == _tank_profile:
+		Engine.remove_meta("community_tank_profile")
 	if Engine.has_meta("community_sheaf_min"): Engine.remove_meta("community_sheaf_min")
 	if Engine.has_meta("community_flak_ground"): Engine.remove_meta("community_flak_ground")
 	if Engine.has_meta("community_gun_priority"): Engine.remove_meta("community_gun_priority")
@@ -542,3 +617,167 @@ func _exit_tree() -> void:
 	_restore_spacing()
 	if not _balance_overlay.is_empty():
 		DirAccess.remove_absolute(_balance_overlay)
+
+
+func _ammo_ink(row: Dictionary, card: Dictionary, fallback: Color) -> Color:
+	var weapon := String(row.get("word", "")).to_upper()
+	match weapon:
+		"MAIN GUN":
+			return MISSILE_COLOUR if card.get("kind") == _vehicle_types.get("ARTILLERY") else GUN_COLOUR
+		"ROUNDS", "CANNON", "100 MM GUN", "MAGAZINES", "35 MM":
+			return GUN_COLOUR
+		"HEAVY MG", "BELTS":
+			return GUN_COLOUR if card.get("kind") == _vehicle_types.get("BTR") else MG_COLOUR
+		"COAXIAL MG":
+			return MG_COLOUR
+		"HELLFIRE", "AKD-10", "VIKHR", "9M127", "ATAKA", "9M120", "SHELLS", "TOW MISSILE", "GUN MISSILE", "MISSILES":
+			return MISSILE_COLOUR
+		"ROCKETS":
+			return GRENADE_COLOUR if card.get("air", false) else MISSILE_COLOUR
+	return fallback
+
+# v2.96. All grades are game points. Entries are shared by live units and codex.
+const _PLATES := {"t64":32,"T72":39,"T90":57,"LEOPARD":51,"99ag":63,"ztz20":66,
+	"bmpt":55,"BMP":26,"BRADLEY":27,"zbl08ag":23,"APC":17,"STRYKER":21,"BTR":18,"MTLB":16}
+const _ZH296 := true
+var _clock296:=0.0
+var _feed296: Array[Label3D] = []
+
+func _plate296(kind: String, model: String) -> int:
+	return int(_PLATES.get(model if not model.is_empty() else kind,0))
+
+func _register296(v: Node3D) -> void:
+	var model := "t64" if v.has_meta("community_t64") else str(v.get_meta("china_type",""))
+	if int(v.get("variant"))==12075:model="bmpt"
+	if int(v.get("variant")) in [12871,12872,12873]:return
+	var plate := _plate296(str(_vehicle_types.find_key(v.get("kind"))),model)
+	if plate==0:return
+	v.set_meta("plate296",plate)
+	v.set_meta("community_tank_ricochet",0.0)
+	v.set_meta("health296",255)
+
+# The incoming game's damage value determines attack grade. Interpolate across the full arc.
+func _factor296(grade:int, amount:float, facing:float) -> float:
+	var power:=clampi(roundi(amount/10.0),0,24)
+	var front:=clampf(1.0-(grade+16-power)*0.008,0.38,1.0)
+	var side:=1.26-grade*0.004
+	var rear:=1.72-grade*0.003
+	return lerpf(side,front,facing) if facing>=0.0 else lerpf(side,rear,-facing)
+
+func _impact296(v:Node3D, origin:Vector3, amount:float) -> float:
+	if v.get("net_puppet"):return 0.0
+	var offset:=origin-v.global_position
+	var axis:Vector3=-v.global_basis.z
+	offset.y=0
+	axis.y=0
+	var facing:=0.0
+	if offset.is_finite() and offset.length_squared()>0.01:
+		facing=clampf(axis.normalized().dot(offset.normalized()),-1.0,1.0)
+	var multiplier:=_factor296(int(v.get_meta("plate296")),amount,facing)
+	v.set_meta("last296",multiplier)
+	return multiplier
+
+func _stage296(q:int) -> int:
+	return 4 if q<=38 else (3 if q<=89 else (2 if q<=128 else (1 if q<=178 else 0)))
+
+func _status296(stage:int) -> String:
+	return (["正常","观测受损","观测 · 机动受损","观测 · 机动 · 火力受损","严重损坏"] if _ZH296 else ["Ready","Optics","Optics + drive","Optics + drive + fire","Critical"])[stage]
+
+func _float296(v:Node3D, msg:String, tint:Color) -> void:
+	if DisplayServer.get_name()=="headless" or not v.is_visible_in_tree():return
+	var camera:=get_viewport().get_camera_3d()
+	if camera==null or not camera.is_position_in_frustum(v.global_position):return
+	var now:=Time.get_ticks_msec()
+	if now<int(v.get_meta("float296",0)):return
+	v.set_meta("float296",now+650)
+	while not _feed296.is_empty() and not is_instance_valid(_feed296.front()):_feed296.pop_front()
+	if _feed296.size()>=16:return
+	var tag:=Label3D.new()
+	tag.text=msg
+	tag.font_size=25
+	tag.outline_size=6
+	tag.fixed_size=true
+	tag.pixel_size=0.0011
+	tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate=tint
+	v.add_child(tag)
+	tag.position=Vector3.UP*4.2
+	_feed296.append(tag)
+	var tween:=tag.create_tween()
+	tween.tween_property(tag,"position:y",6.2,0.95)
+	tween.parallel().tween_property(tag,"modulate:a",0.0,0.5).set_delay(0.45)
+	tween.tween_callback(tag.queue_free)
+
+func _modules296(game:Node) -> void:
+	# Round exactly as NetVehicles._u8 does. No extra network fields or polling RPCs.
+	for v:Node3D in game.get("vehicles"):
+		if not is_instance_valid(v) or not v.has_meta("plate296") or v.get("dead"):continue
+		var now:=_clock296
+		var q:=clampi(roundi(float(v.get("hp"))*255.0/maxf(float(v.call("max_hp")),1.0)),0,255)
+		var prev:=int(v.get_meta("health296",255))
+		var stage:=_stage296(q)
+		if stage==4 and now>=float(v.get_meta("stall296",INF)) and v.has_meta("stall296"):
+			v.remove_meta("stall296")
+			v.set_meta("drive296",0.38)
+		if q==prev:continue
+		v.set_meta("health296",q)
+		var old:=_stage296(prev)
+		if stage!=old:
+			v.set_meta("module296",stage)
+			v.set_meta("eyes296",0.82 if stage>=1 else 1.0)
+			v.set_meta("drive296",0.0 if stage==4 else (0.72 if stage>=2 else 1.0))
+			v.set_meta("cycle296",1.3 if stage>=3 else 1.0)
+			if stage==4:v.set_meta("stall296",now+4.0)
+			elif v.has_meta("stall296"):v.remove_meta("stall296")
+		var k:=float(v.get_meta("last296",1.0))
+		if v.has_meta("last296"):v.remove_meta("last296")
+		if int(v.get("team"))!=int(game.get("player_team")):continue
+		var msg: String
+		if q>prev:
+			msg=("修复" if _ZH296 else "Repaired") if stage<old else ("维修中" if _ZH296 else "Repairing")
+		elif stage>old:msg=_status296(stage)
+		elif v.get("net_puppet"):msg="−%d HP" % maxi(1,roundi(float(prev-q)*float(v.call("max_hp"))/255.0))
+		elif k<0.61:msg="装甲格挡" if _ZH296 else "Blocked"
+		elif k<1.0:msg="部分减伤" if _ZH296 else "Reduced"
+		else:msg="命中" if _ZH296 else "Hit"
+		_float296(v,msg,Color("8bebb5") if q>prev else Color("ffce83"))
+
+func _panel296(v:Node3D) -> String:
+	var stage:=int(v.get_meta("module296",0))
+	var state:=_status296(stage)
+	if v.get("tracks_dead"):state+=(" · 断履" if _ZH296 else " · Disabled")
+	return ("装甲 %d  |  %s" if _ZH296 else "Armor %d  |  %s") % [int(v.get_meta("plate296")),state]
+
+# Use the stock shroud's regular material path with the current RTT mask.
+# Keep BlackFog bound for unit visibility, map data, and network sight.
+func _mist297(game:Node) -> void:
+	var sh := game.get("shroud") as Node
+	if not is_instance_valid(sh) or not sh.get("black"):
+		return
+	var mat := sh.get("_mat") as ShaderMaterial
+	var late := sh.get("_quad_b") as MeshInstance3D
+	if mat == null or not is_instance_valid(late):
+		return
+	var mask := sh.call("sight_texture") as Texture2D
+	if mask == null:
+		return
+	if not mat.has_meta("native_fog298") or mat.get_shader_parameter("explored") != mask:
+		var bounds: Rect2 = sh.call("sight_rect")
+		mat.set_shader_parameter("black_mode",0.0)
+		mat.set_shader_parameter("explored",mask)
+		mat.set_shader_parameter("map_origin",bounds.position)
+		mat.set_shader_parameter("map_size",bounds.size.x)
+		mat.set_meta("native_fog298",true)
+	if late.visible:
+		late.hide()
+
+
+func _lab297(game:Node) -> bool:
+	return is_instance_valid(game) and is_instance_valid(game.get("sandbox")) and game.get("cfg")!=null and game.get("cfg").has_meta("defilade_sandbox")
+
+func _team297(game:Node,cmd:Node) -> int:
+	return int(cmd.get("team")) if _lab297(game) and is_instance_valid(cmd) else int(game.get("player_team"))
+
+func _ground297(p:Vector3) -> float:
+	var supply:=load("res://scripts/logistics/supply_net.gd") as Script
+	return float(supply.call("ground_y",p))+0.05

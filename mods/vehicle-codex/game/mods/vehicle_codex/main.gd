@@ -701,7 +701,7 @@ func _make_thumb(e: Dictionary, sz: Vector2, tag_size: int) -> Control:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.075, 0.095), accent.darkened(0.35), 6, 1, 3, 3))
 
-	var tex_var: Variant = e.get("icon", null)
+	var tex_var: Variant = e.get("preview",e.get("icon",null)) if sz.x>=160 else e.get("icon",null)
 	if tex_var is Texture2D:
 		var tr := TextureRect.new()
 		tr.texture = tex_var as Texture2D
@@ -976,14 +976,18 @@ func _build_single_view(e: Dictionary) -> void:
 	armor_col.add_child(HSeparator.new())
 
 	_kv_row(armor_col, "生命值", "%d HP" % roundi(hp_v), Color(0.62, 0.94, 0.72))
-	_kv_row(armor_col, "正 / 侧 / 背 承伤", "×%s / ×%s / ×%s" % [
+	var plate:int=int(e.get("plate296",0))
+	if plate>0:
+		_kv_row(armor_col,"装甲等级" if _zh else "Armor grade",str(plate))
+		_kv_row(armor_col,"受损顺序" if _zh else "Damage","观测 → 机动 → 火力 → 停驶" if _zh else "Vision → drive → fire → stall")
+	_kv_row(armor_col, ("正 / 侧 / 背 · 150 基伤" if _zh else "Front / side / rear at 150") if plate>0 else "正 / 侧 / 背 承伤", "×%s / ×%s / ×%s" % [
 		CodexData._fmt_num(float(e.get("armor_front", 1.0)), 2),
 		CodexData._fmt_num(float(e.get("armor_side", 1.0)), 2),
 		CodexData._fmt_num(float(e.get("armor_rear", 1.0)), 2),
 	])
 	var ric: float = float(e.get("ricochet", 0.0))
 	var ric_text: String = "%d%%（疲劳衰减 ×%s）" % [roundi(ric * 100.0), CodexData._fmt_num(float(e.get("ricochet_fatigue", 0.8)), 2)] if ric > 0.0 else "无"
-	_kv_row(armor_col, "正面跳弹率", ric_text, Color(0.95, 0.84, 0.48) if ric > 0.0 else Color(0.65, 0.70, 0.76))
+	if plate==0:_kv_row(armor_col, "正面跳弹率", ric_text, Color(0.95, 0.84, 0.48) if ric > 0.0 else Color(0.65, 0.70, 0.76))
 	var era_text: String = "配备" + ("（%d 块模块）" % int(e.get("era_count", 0)) if int(e.get("era_count", 0)) > 0 else "（通用爆反）") if bool(e.get("has_era", false)) else "无"
 	_kv_row(armor_col, "爆炸反应装甲 (ERA)", era_text)
 	var aps_n: int = int(e.get("aps_charges", 0))
@@ -1147,7 +1151,7 @@ func _build_compare_view() -> void:
 	var rows: Array[Array] = [
 		["整合包实装价" if _skirmish_price else "原版底层基价", float(_entry_price(a)), float(_entry_price(b)), "", true],
 		["生命值 (HP)", float(a.get("hp", 0.0)), float(b.get("hp", 0.0)), " HP", false],
-		["正面跳弹率", float(a.get("ricochet", 0.0)) * 100.0, float(b.get("ricochet", 0.0)) * 100.0, "%", false],
+		["装甲等级" if _zh else "Armor grade", float(a.get("plate296",0)),float(b.get("plate296",0)), "",false],
 		["前进极速", float(a.get("fwd_speed", 0.0)), float(b.get("fwd_speed", 0.0)), " m/s", false],
 		["倒车极速", float(a.get("rev_speed", 0.0)), float(b.get("rev_speed", 0.0)), " m/s", false],
 		["最大射程", float(a.get("max_range", 0.0)), float(b.get("max_range", 0.0)), " m", false],

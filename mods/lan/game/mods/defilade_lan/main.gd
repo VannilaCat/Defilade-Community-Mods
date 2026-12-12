@@ -3,10 +3,10 @@ extends Node
 
 enum Room { NONE, HOST, GUEST }
 
-const VERSION := "0.29"
+const VERSION := "0.30"
 # The bundle builder fills this in for the four-in-one release.
-const BUNDLE_VERSION := "2.89"
-const ROOM_BUILD := BUNDLE_VERSION + "-map3"
+const BUNDLE_VERSION := "2.98"
+const ROOM_BUILD := BUNDLE_VERSION + "-state12"
 const COMMUNITY_MAP_NAMES := ["双河-自制", "沙漠平原-自制", "雪地村落-自制"]
 const COMMUNITY_SIZE_NAMES := ["大", "超大", "超级大"]
 const BUILD := "0.1.212"
@@ -95,6 +95,7 @@ var _connection: PanelContainer
 var _local_ip_label: Label
 var _seat_cards: Array[PanelContainer] = []
 var _map_picker: OptionButton
+var _plot_links: OptionButton
 var _map_size: OptionButton
 var _match_mode: OptionButton
 var _tickets: SpinBox
@@ -108,6 +109,11 @@ var _allow_observers := CheckBox.new()
 var _trainer_notice := Label.new()
 var _supply_limit: OptionButton
 var _side_income: Array[SpinBox] = []
+var _player_income: OptionButton
+var _peace: OptionButton
+var _rtt: CheckBox
+var _ammo_income: OptionButton
+var _victory_rule: OptionButton
 var _fire_cap: CheckBox
 var _gun_cap: SpinBox
 var _rocket_cap: SpinBox
@@ -153,8 +159,6 @@ var _colour_row: HBoxContainer
 var _native_overlay := ""
 var _east_overlay := ""
 var _city_overlay := ""
-var _corridor_skirmish := false
-var _corridor_menu_id := 0
 
 
 func _init() -> void:
@@ -177,6 +181,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	Engine.set_meta("community_no_empty_yards",true)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	set_process_input(false)
@@ -271,81 +276,157 @@ func _prepare_cliff_material() -> void:
 		_cliff_textures.append(texture)
 
 
+const SOLO_MAP := &"community_skirmish_selection"
+const SOLO_NAMES := ["双河-自制", "沙漠平原-自制", "雪地村落-自制", "钢铁长廊 21:9-自制", "中心城区-自制"]
+const SOLO_NOTES := ["两道河谷分隔村镇与工业区", "开阔沙地与分散的城镇", "积雪覆盖的林地与村落", "东西走向的狭长工业走廊", "中央广场与密集街区"]
+const SOLO_SIZES := [3,2,2,1,2]
+const SOLO_DISTANCE := [["1.18 km","1.58 km","2.24 km"],["0.90 km","1.40 km"],["0.90 km","1.40 km"],["1188 × 508 m"],["3 个占领点","5 个占领点"]]
+
 func _add_custom_maps(menu: CanvasLayer) -> void:
-	if not is_instance_valid(menu):
+	if not is_instance_valid(menu) or not _city_available() or menu.has_meta("solo_rows"):
 		return
-	var buttons: Array = menu.get("_map_buttons")
-	# Leave the shipped button visibility, locks and callbacks untouched.
-	var columns: HBoxContainer
-	for item in buttons:
-		if item is Button and item.get_parent() != null and item.get_parent().get_parent() != null:
-			columns = item.get_parent().get_parent().get_parent() as HBoxContainer
-			if columns != null:
-				break
-	if columns == null or columns.get_child_count() < 2:
+	var page := menu.get("_maps_page") as VBoxContainer
+	var stock_size := menu.get("_size_btn") as Button
+	if page == null or stock_size == null:
 		return
-	# Also add "钢铁长廊 21:9-自制" directly inside the Skirmish map selection screen!
-	if _city_available() and menu.get_instance_id() != _corridor_menu_id:
-		_corridor_menu_id = menu.get_instance_id()
-		var home := menu.get("_main_page") as VBoxContainer
-		if is_instance_valid(home):
-			menu.call("_make_button", home, "联机大厅 (F10)", _toggle_lobby)
-			var lan_btn := home.get_child(-1)
-			home.move_child(lan_btn, mini(2, home.get_child_count() - 1))
-		for b in buttons:
-			var mb := b as Button
-			if is_instance_valid(mb):
-				mb.pressed.connect(func(): _corridor_skirmish = false)
-		var right_col := columns.get_child(1) as VBoxContainer
-		if is_instance_valid(right_col):
-			var group := VBoxContainer.new()
-			group.add_theme_constant_override("separation", 0)
-			right_col.add_child(group)
-			menu.call("_make_button", group, "钢铁长廊 21:9-自制", _pick_skirmish_corridor.bind(menu), true)
-			for preset in COMMUNITY_MAP_NAMES.size():
-				for size in (3 if preset == CentralCity.Preset.TWIN else 2):
-					var caption := "%s · %s" % [COMMUNITY_MAP_NAMES[preset], COMMUNITY_SIZE_NAMES[size]]
-					menu.call("_make_button", group, caption, _pick_community_map.bind(menu, preset, size), true)
-			var note := Label.new()
-			note.text = "    21:9 超长纵深走廊战场 · 东西两翼推进拉锯"
-			note.add_theme_font_size_override("font_size", 12)
-			note.add_theme_color_override("font_color", Color(0.68, 0.72, 0.76))
-			group.add_child(note)
-		var game := get_tree().current_scene
-		if is_instance_valid(game) and menu.has_signal(&"play_pressed"):
-			menu.connect(&"play_pressed", _on_skirmish_corridor_play.bind(game, menu))
+	var pair: HBoxContainer
+	for item in page.get_children():
+		if item is HBoxContainer and item.get_child_count()==2 and item.get_child(0) is VBoxContainer:
+			pair = item
+			break
+	if pair == null:
+		return
+	var home := menu.get("_main_page") as VBoxContainer
+	menu.call("_make_button",home,"联机大厅 (F10)",_toggle_lobby)
+	home.move_child(home.get_child(-1),mini(2,home.get_child_count()-1))
+	var style := load("res://scripts/ui/menu_style.gd") as Script
+	var defs := (menu.get_script() as Script).get_script_constant_map()
+	var rows: Array[Button]=[]
+	var community := VBoxContainer.new()
+	community.add_theme_constant_override("separation",2)
+	pair.add_child(community)
+	for i in SOLO_NAMES.size():
+		var group := VBoxContainer.new()
+		group.add_theme_constant_override("separation",0)
+		community.add_child(group)
+		menu.call("_make_button",group,SOLO_NAMES[i],_select_solo.bind(menu,i),true)
+		var btn := group.get_child(0) as Button
+		rows.append(btn)
+		_solo_preview(menu,btn,i)
+		var note: Label = style.call("note",SOLO_NOTES[i],menu.get("DIM"),float(defs.ROW_W))
+		group.add_child(menu.call("_indent",note))
+	menu.set_meta("solo_rows",rows)
+	var holder := stock_size.get_parent()
+	var choice: Button=menu.call("_option",holder,"地图大小","",_cycle_solo.bind(menu))
+	holder.move_child(choice,stock_size.get_index()+1)
+	choice.hide()
+	menu.set_meta("solo_size_row",choice)
+	menu.get("_root").resized.connect(_fit_solo.bind(menu))
+	page.visibility_changed.connect(_reset_solo.bind(menu))
+	menu.connect(&"play_pressed",_solo_play.bind(menu))
+	# _make_button registers controls on the current page as well.
+	var active: Array = menu.get("_buttons")
+	active.assign(menu.call("_collect_buttons",menu.call("_current_page")))
 
+func _solo_preview(menu: CanvasLayer, button: Button, id: int) -> void:
+	var shader := menu.get("_map_shader") as Shader
+	if shader == null:
+		return
+	# Original terrain strips, framed by the same vignette as stock rows.
+	var img := Image.create(200,24,false,Image.FORMAT_RGB8)
+	var ground: Color = [Color("7d966c"),Color("d3b375"),Color("d7dfe2"),Color("6d735c"),Color("929594")][id]
+	for x in 200:
+		for y in 24:
+			var ink := ground.darkened(0.10+0.09*sin(x*0.22+y*0.7))
+			var track := y+sin(x*0.11)*3.0
+			if id==0 and (absf(track-6.0)<1.7 or absf(track-18.0)<1.7):
+				ink=Color("376882")
+			elif id==3 and (y<5 or y>18):
+				ink=Color("252d32")
+			elif (x+id*3)%13<7 and y%8<5 and (id==4 or (x/13+y/8)%3==0):
+				ink=ground.darkened(0.52)
+			img.set_pixel(x,y,ink)
+	var pic := TextureRect.new()
+	pic.texture=ImageTexture.create_from_image(img)
+	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic.show_behind_parent=true
+	pic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var mat:=ShaderMaterial.new()
+	mat.shader=shader
+	pic.material=mat
+	pic.resized.connect(func():mat.set_shader_parameter("rect",pic.size))
+	button.add_child(pic)
 
-func _pick_community_map(menu: CanvasLayer, preset: int, size: int) -> void:
-	_corridor_skirmish = false
-	menu.call("_gen_next", CentralCity.community_code(preset, size))
+func _fit_solo(menu: CanvasLayer) -> void:
+	var page := menu.get("_maps_page") as Control
+	if not page.is_visible_in_tree():
+		return
+	var root := menu.get("_root") as Control
+	var extent := page.get_combined_minimum_size()
+	var room := root.size-page.position-Vector2(36.0,64.0)
+	var ratio := clampf(minf(room.x/maxf(1.0,extent.x),room.y/maxf(1.0,extent.y)),0.1,1.0)
+	page.scale=Vector2.ONE*ratio
+	menu.call("_slab_to",minf(root.size.x,page.position.x+extent.x*ratio+190.0))
 
+func _reset_solo(menu: CanvasLayer) -> void:
+	if not (menu.get("_maps_page") as Control).is_visible_in_tree():
+		return
+	_fit_solo.call_deferred(menu)
+	menu.remove_meta(SOLO_MAP)
+	(menu.get("_size_btn") as Button).show()
+	(menu.get_meta("solo_size_row") as Button).hide()
 
-func _pick_skirmish_corridor(menu: CanvasLayer) -> void:
-	_corridor_skirmish = true
-	menu.call("_pick_map", _map_id)
+func _select_solo(menu: CanvasLayer, id: int) -> void:
+	if int(_net.get("role"))!=_offline:
+		return
+	menu.set_meta(SOLO_MAP,Vector2i(id,0))
+	(menu.get("_size_btn") as Button).hide()
+	(menu.get_meta("solo_size_row") as Button).show()
+	menu.call("_gen_next","")
+	_show_solo_size(menu)
+
+func _cycle_solo(menu: CanvasLayer) -> void:
+	var pick: Vector2i=menu.get_meta(SOLO_MAP)
+	pick.y=(pick.y+1)%int(SOLO_SIZES[pick.x])
+	menu.set_meta(SOLO_MAP,pick)
+	_show_solo_size(menu)
+
+func _show_solo_size(menu: CanvasLayer) -> void:
+	var pick: Vector2i=menu.get_meta(SOLO_MAP)
+	var option := menu.get_meta("solo_size_row") as Button
+	var label: String=COMMUNITY_SIZE_NAMES[pick.y] if pick.x!=3 else COMMUNITY_SIZE_NAMES[1]
+	var style := load("res://scripts/ui/menu_style.gd") as Script
+	style.call("set_value",option,label)
+	option.disabled=SOLO_SIZES[pick.x]==1
+	(menu.get("_size_note") as Label).text=SOLO_NAMES[pick.x]+" · "+SOLO_DISTANCE[pick.x][pick.y]
+
+func _solo_play(_map: int, menu: CanvasLayer) -> void:
+	var game := get_tree().current_scene
+	if game==null:
+		return
+	game.remove_meta(SOLO_MAP)
+	if int(_net.get("role"))==_offline and menu.has_meta(SOLO_MAP):
+		var pick: Vector2i=menu.get_meta(SOLO_MAP)
+		game.set_meta(SOLO_MAP,_configure_solo.bind(pick))
+
+# The demo creates a new config after closing the side page. Supply only
+# the chosen community terrain at that point, keeping all original rules.
+func _configure_solo(cfg: Object, pick: Vector2i) -> String:
+	get_tree().current_scene.call_deferred("remove_meta",SOLO_MAP)
+	CentralCity.reset_corridor()
+	if pick.x==3:
+		CentralCity.configure_corridor(cfg,true,_city_layout,_grass_style,2)
+	elif pick.x==4:
+		CentralCity.configure(cfg,pick.y==1,_city_layout,_grass_style)
+	else:
+		CentralCity.configure_community(cfg,pick.x,pick.y)
+	return String(cfg.get("mapgen"))
 
 
 func _available_map(id: int) -> bool:
 	return CentralCity.stock_open(id) and _map_pick.call("offered",id) and _map_pick.call("plays",_rts,id)
-
-
-func _on_skirmish_corridor_play(map: int, game: Node, menu: CanvasLayer) -> void:
-	if _net.get("role") != _offline:
-		return
-	if not _corridor_skirmish:
-		return
-	var expanded := true
-	_apply_skirmish_corridor.call_deferred(game, expanded)
-
-
-func _apply_skirmish_corridor(game: Node, expanded: bool) -> void:
-	if not is_instance_valid(game) or not _corridor_skirmish:
-		return
-	_corridor_skirmish = false
-	var cfg: Object = game.get("cfg")
-	if cfg != null:
-		CentralCity.configure_corridor(cfg, expanded, _city_layout, _grass_style, 2)
 
 
 func _make_box(bg: Color, border: Color, radius: int = 6, border_w: int = 1, pad_h: int = 10, pad_v: int = 6) -> StyleBoxFlat:
@@ -670,9 +751,16 @@ func _build_panel() -> void:
 	_map_picker.set_item_disabled(_map_picker.item_count-1,not _city_available())
 	for preset in COMMUNITY_MAP_NAMES.size():
 		_map_picker.add_item(COMMUNITY_MAP_NAMES[preset], LobbyState.Map.TWIN + preset)
+	_map_picker.add_item("每人一小块地-自制",LobbyState.Map.SMALL_PLOTS)
 	_map_picker.select(0)
 	_row(basic_card, "地图", _map_picker)
 	_map_picker.item_selected.connect(_map_selected)
+	_plot_links = OptionButton.new()
+	_plot_links.add_item("宽桥连通中岛（32 米）")
+	_plot_links.add_item("纯孤岛无桥")
+	_plot_links.item_selected.connect(func(_id: int): _setup_changed())
+	_plot_links.tooltip_text = "4/6/8 人或对应组队。岛内自动补给，控制中岛收入翻倍。"
+	_row(basic_card,"连通",_plot_links)
 	_map_size = OptionButton.new()
 	_set_map_sizes(LobbyState.LARGE)
 	_row(basic_card, "地图大小", _map_size)
@@ -680,9 +768,27 @@ func _build_panel() -> void:
 	_fog.text = "开启"
 	_fog.button_pressed = true
 	_row(basic_card, "战争迷雾", _fog)
-	_tickets = _spin(econ_card, "每队起始票数", 50, 1000, 300)
+	_tickets = _spin(econ_card, "每队起始票数", LobbyState.MIN_TICKETS, LobbyState.MAX_TICKETS, 300)
 	_tickets.tooltip_text = "PvP 中，落后方的补给运输收入按「票差 ÷ 领先方票数」增加，最高 +50%。"
+	_victory_rule = OptionButton.new()
+	_victory_rule.add_item("胜利点数", 0)
+	_victory_rule.add_item("推家 · 全部基地失守", 1)
+	_victory_rule.tooltip_text = "推家模式下，摧毁或占领敌方全部主基地和前线基地即可获胜。前哨不计入。"
+	_row(basic_card, "胜利条件", _victory_rule)
+	_victory_rule.item_selected.connect(func(_index: int): _setup_changed())
 	_supply = _spin(econ_card, "开局补给", 0, 20000, 840)
+	_player_income = OptionButton.new()
+	for pct: int in LobbyState.PLAYER_INCOMES:
+		_player_income.add_item(str(pct / 100.0) + "×", pct)
+	_player_income.select(_player_income.get_item_index(100))
+	_row(econ_card, "玩家运输补给倍率", _player_income)
+	_player_income.item_selected.connect(func(_index: int): _setup_changed())
+	_ammo_income = OptionButton.new()
+	for pct: int in LobbyState.AMMO_INCOMES:
+		_ammo_income.add_item("%.1f×" % (pct / 100.0), pct)
+	_ammo_income.select(0)
+	_row(econ_card, "弹药箱运输倍率", _ammo_income)
+	_ammo_income.item_selected.connect(func(_index: int): _setup_changed())
 	for label: String in ["暖色方固定补给收入", "冷色方固定补给收入"]:
 		var income := _spin(econ_card, label, 0, LobbyState.TEAM_INCOME_MAX, LobbyState.TEAM_INCOME_DEFAULT)
 		income.step = 25
@@ -726,6 +832,15 @@ func _build_panel() -> void:
 	_row(fire_card, "真人开局获得侦察车", _scout)
 	_grace = _spin(fire_card, "备战倒计时（分钟）", 0, 30, 0)
 	_grace.step = 0.5
+	_peace = OptionButton.new()
+	for minutes in [0,1,2,3,5]:
+		_peace.add_item(str(minutes),minutes)
+	_row(fire_card, "混战和平期（分钟）", _peace)
+	_peace.item_selected.connect(func(_i: int): _setup_changed())
+	_rtt = CheckBox.new()
+	_rtt.button_pressed = true
+	_row(fire_card, "实时 RTT 视野", _rtt)
+	_rtt.toggled.connect(func(_on: bool): _setup_changed())
 	_map_size.item_selected.connect(func(_id: int): _setup_changed())
 	for field: SpinBox in [_tickets, _supply, _grace, _unit_cap, _base_spacing, _gun_cap, _rocket_cap, _missile_cap]:
 		field.value_changed.connect(func(_value: float): _setup_changed())
@@ -1122,6 +1237,7 @@ func _connect_room(room: Room, address: String) -> void:
 	_session = session
 	_session.set_meta("community_observer_room", true)
 	if room == Room.HOST:
+		_rtt.set_pressed_no_signal(true)
 		_session.set_meta("community_lobby_version", ROOM_BUILD)
 	_room = room
 	if room == Room.GUEST:
@@ -1193,6 +1309,12 @@ func _setup() -> PackedInt32Array:
 	rules.append(int(_allow_observers.button_pressed))
 	for income: SpinBox in _side_income:
 		rules.append(LobbyState.TEAM_INCOME_DEFAULT if _free_for_all() else int(income.value))
+	rules.append(_victory_rule.get_selected_id())
+	rules.append(_player_income.get_selected_id())
+	rules.append(_ammo_income.get_selected_id())
+	rules.append(_peace.get_selected_id() if _free_for_all() else 0)
+	rules.append(int(_rtt.button_pressed))
+	rules.append(_plot_links.selected)
 	return rules
 
 
@@ -1212,6 +1334,12 @@ func _show_setup(values: PackedInt32Array) -> void:
 	_allow_observers.set_pressed_no_signal(values[LobbyState.OBSERVERS_RULE] == 1)
 	for side in _side_income.size():
 		_side_income[side].set_value_no_signal(values[LobbyState.TEAM_INCOME_RULE + side])
+	_victory_rule.select(_victory_rule.get_item_index(values[LobbyState.VICTORY_RULE]))
+	_player_income.select(_player_income.get_item_index(values[LobbyState.PLAYER_INCOME_RULE]))
+	_peace.select(_peace.get_item_index(values[LobbyState.PEACE_RULE]))
+	_rtt.set_pressed_no_signal(values[LobbyState.RTT_RULE] == 1)
+	_plot_links.select(values[LobbyState.BRIDGE_RULE])
+	_ammo_income.select(_ammo_income.get_item_index(values[LobbyState.AMMO_INCOME_RULE]))
 	var size := values[LobbyState.MAP_SIZE_RULE]
 	if _map_picker.get_selected_id() != values[LobbyState.MAP_RULE]:
 		_map_picker.select(_map_picker.get_item_index(values[LobbyState.MAP_RULE]))
@@ -1248,7 +1376,12 @@ func _city_available() -> bool:
 
 func _set_map_sizes(size: int) -> void:
 	_map_size.clear()
-	if _map_picker.get_selected_id() == LobbyState.Map.CENTRAL_CITY:
+	var plots := _map_picker.get_selected_id() == LobbyState.Map.SMALL_PLOTS
+	_plot_links.get_parent().visible = plots
+	if plots:
+		for label in ["标准 · 130 m","大 · 150 m","超大 · 150 m"]:
+			_map_size.add_item(label,LobbyState.LARGE+_map_size.item_count)
+	elif _map_picker.get_selected_id() == LobbyState.Map.CENTRAL_CITY:
 		_map_size.add_item("大", LobbyState.LARGE)
 		_map_size.set_item_tooltip(0, "3 个占领点")
 		_map_size.add_item("特大", LobbyState.EXTRA_LARGE)
@@ -1462,6 +1595,8 @@ func _active_seat(seat: int) -> bool:
 
 
 func _start_problem(peers: Array[int]) -> String:
+	if _map_picker.get_selected_id() == LobbyState.Map.SMALL_PLOTS and _seat_limit() not in [4,6,8]:
+		return "本图支持 4/6/8 人混战或 2v2、3v3、4v4。"
 	if _session.get("clients").size() != peers.size():
 		return "等待正在连接的玩家。"
 	if LobbyState.Army.CHINA in _lobby.team_factions:
@@ -1494,8 +1629,12 @@ func _refresh() -> void:
 	_port.editable = idle
 	_address.editable = idle
 	_rooms.disabled = not idle
+	_plot_links.disabled = not editable
 	_map_size.disabled = not editable
 	_map_picker.disabled = not editable
+	_ammo_income.disabled = not editable
+	_peace.disabled = not editable or not _free_for_all()
+	_rtt.disabled = not editable
 	_supply_limit.disabled = not editable
 	for income: SpinBox in _side_income:
 		income.editable = editable and not _free_for_all()
@@ -1507,9 +1646,12 @@ func _refresh() -> void:
 	_match_mode.disabled = not editable
 	var room_size: int = _session.get("clients").size() + 1 if _room == Room.HOST else 0
 	for mode in _match_mode.item_count:
-		_match_mode.set_item_disabled(mode, room_size > LobbyState.player_limit(mode) + LobbyState.OBSERVERS)
+		_match_mode.set_item_disabled(mode, room_size > LobbyState.player_limit(mode) + LobbyState.OBSERVERS or (mode==4 and _map_picker.get_selected_id()==LobbyState.Map.SMALL_PLOTS))
 	for field in [_tickets, _supply, _unit_cap]:
 		field.editable = editable
+	_tickets.editable = editable and _victory_rule.get_selected_id() == 0
+	_victory_rule.disabled = not editable
+	_player_income.disabled = not editable
 	_wave_enabled.disabled = not editable or _free_for_all()
 	for spin: SpinBox in _wave_fields:
 		spin.editable = editable and not _free_for_all() and _wave_enabled.button_pressed
@@ -1556,7 +1698,7 @@ func _process(_delta: float) -> void:
 	if _room == Room.NONE and _net.get("role") == _offline and is_instance_valid(_battle):
 		var world := get_tree().current_scene
 		var cfg: Object = world.get("cfg") if is_instance_valid(world) and world.has_method("net_build_match") else null
-		_battle.update_solo_smoke(world if not in_menu and cfg != null and cfg.get("mode") == _rts and not cfg.get("tutorial") and not cfg.get("backdrop") and not world.get("match_over") else null)
+		_battle.update_solo_smoke(world if not in_menu and cfg != null and (cfg.get("mode") == _rts or cfg.has_meta("defilade_sandbox")) and not cfg.get("tutorial") and not cfg.get("backdrop") and not world.get("match_over") else null)
 	if not in_menu:
 		_panel.hide()
 	if is_instance_valid(_open_btn):
@@ -1586,13 +1728,17 @@ func _start() -> void:
 		return
 	var match_settings: Object = _config.new()
 	match_settings.set("mode", _rts)
-	match_settings.set("rts_rules", _conquest)
+	var rts_rules: Dictionary = _config.get_script_constant_map().RtsRules
+	match_settings.set_meta("community_eliminate",_victory_rule.get_selected_id()==1)
+	match_settings.set("rts_rules", _conquest if _victory_rule.get_selected_id() == 0 else int(rts_rules.LEGACY))
 	match_settings.set("rts_tickets", int(_tickets.value))
 	match_settings.set("rts_supply", int(_supply.value))
 	match_settings.set("ai_supply", 100)
 	match_settings.set("graphics", game.get("cfg").get("graphics"))
 	match_settings.set("fps_cap", game.get("cfg").get("fps_cap"))
-	match_settings.set("rts_fog", _fog.button_pressed)
+	match_settings.set("rts_fog", _fog.button_pressed or _rtt.button_pressed)
+	if _rtt.button_pressed:
+		match_settings.set("black_fog", true)
 	var size := _map_size.get_selected_id()
 	var map := _map_picker.get_selected_id()
 	if map < 0 or (map == LobbyState.Map.VILLAGE and not _available_map(_map_id)):
@@ -1607,7 +1753,9 @@ func _start() -> void:
 		CentralCity.configure_corridor(match_settings, size == LobbyState.EXTRA_LARGE, _city_layout, _grass_style, teams)
 	else:
 		CentralCity.reset_corridor()
-		if map >= LobbyState.Map.TWIN:
+		if map == LobbyState.Map.SMALL_PLOTS:
+			CentralCity.plots_setup(match_settings,_city_layout,_grass_style,_seat_limit(),free_for_all,size,_plot_links.selected==0)
+		elif map >= LobbyState.Map.TWIN:
 			CentralCity.configure_community(match_settings, map - LobbyState.Map.TWIN, size - LobbyState.LARGE)
 		elif map >= LobbyState.Map.DESERT_TOWNS:
 			var original_id := _original_map_ids[map - LobbyState.Map.DESERT_TOWNS]
@@ -1730,6 +1878,8 @@ func _start() -> void:
 	match_settings.set("versus", versus)
 	_session.set("host_versus", versus)
 	_session.set("human_sides", humans)
+	_session.set_meta("community_ammo_multiplier", _ammo_income.get_selected_id() / 100.0)
+	_session.set_meta("community_allow_pause", humans.count(true) == 1 and ai.any(func(mask: int): return mask != 0))
 	_session.set("side_forces", counts)
 	_session.set("ai_forces", ai)
 	_session.set("seat_place", seat_places)
@@ -1739,7 +1889,8 @@ func _start() -> void:
 	if _battle != null:
 		if solo:
 			_session.set_meta(SOLO_BATTLE, _battle)
-		_battle.call("set_grace", int(_grace.value * 60.0) if not versus and (solo or not free_for_all) else 0)
+		_battle.set("_peace_mode", free_for_all and _peace.get_selected_id() > 0)
+		_battle.call("set_grace", _peace.get_selected_id()*60 if free_for_all else (int(_grace.value * 60.0) if not versus else 0))
 		_battle.call("set_unit_cap", int(_unit_cap.value))
 		_battle.call("set_economy", int(_base_spacing.value), _supply_limit.get_selected_id())
 		_battle.call("set_fire_rules", _setup())
@@ -1807,7 +1958,22 @@ func _colour_team_name(colour: int) -> String:
 
 func _guest_match_offered(desc: Dictionary) -> void:
 	if _room == Room.GUEST:
-		if _lobby.rules.size() == LobbyState.RULE_COUNT and int(_lobby.rules[LobbyState.MAP_RULE]) == LobbyState.Map.CORRIDOR:
+		var human_teams := {}
+		for player: Dictionary in _lobby.players.values():
+			var seat := int(player.get("seat", -1))
+			if seat >= 0:
+				human_teams[LobbyState.team_for_seat(seat, _match_mode.selected)] = true
+		var layout := _match_mode.selected
+		var has_ai := false
+		for seat in LobbyState.player_limit(layout):
+			if _lobby.occupant(seat) == 0 and (LobbyState.free_for_all(layout) or _lobby.slots[seat] == LobbyState.Slot.COMPUTER):
+				has_ai = true
+				break
+		_session.set_meta("community_allow_pause", human_teams.size() == 1 and has_ai)
+		_session.set_meta("community_ammo_multiplier", _lobby.rules[LobbyState.AMMO_INCOME_RULE] / 100.0)
+		if int(_lobby.rules[LobbyState.MAP_RULE]) == LobbyState.Map.SMALL_PLOTS:
+			CentralCity.plots_setup(null,_city_layout,_grass_style,LobbyState.player_limit(layout),LobbyState.free_for_all(layout),_lobby.rules[LobbyState.MAP_SIZE_RULE],_lobby.rules[LobbyState.BRIDGE_RULE]==0)
+		elif _lobby.rules.size() == LobbyState.RULE_COUNT and int(_lobby.rules[LobbyState.MAP_RULE]) == LobbyState.Map.CORRIDOR:
 			var expanded := int(_lobby.rules[LobbyState.MAP_SIZE_RULE]) == LobbyState.EXTRA_LARGE
 			var mode_id := int(_lobby.rules[LobbyState.MODE_RULE])
 			var teams := LobbyState.player_limit(mode_id) if LobbyState.free_for_all(mode_id) else 2
@@ -1825,6 +1991,7 @@ func _guest_match_offered(desc: Dictionary) -> void:
 
 
 func _match_ended(_reason: String) -> void:
+	CentralCity.plots_reset()
 	if is_instance_valid(_battle): _battle.call("end_cadence")
 	if is_instance_valid(_china_armor) and _china_armor.has_method("set_china_teams"):
 		_china_armor.call("set_china_teams", PackedByteArray(), _red)
@@ -1857,6 +2024,7 @@ func _closed(reason: String) -> void:
 		_battle.call("detach")
 	_pings.call("detach")
 	if is_instance_valid(_session):
+		_session.remove_meta("community_ammo_multiplier")
 		_session.remove_meta("community_observer_room")
 		if _session.has_meta("community_lobby_version"):
 			_session.remove_meta("community_lobby_version")
@@ -1891,6 +2059,7 @@ func _closed(reason: String) -> void:
 
 
 func _exit_tree() -> void:
+	Engine.remove_meta("community_no_empty_yards")
 	if not _native_overlay.is_empty():
 		DirAccess.remove_absolute(_native_overlay)
 	if not _east_overlay.is_empty():

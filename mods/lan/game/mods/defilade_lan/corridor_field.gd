@@ -1,9 +1,9 @@
 extends Node
-## 21:9 超长条走廊战场（钢铁长廊 21:9）实体边界、禁区遮罩与防越界护栏。
-## 当检测到当前对局为 21:9 走廊配置时自动沿南北界线生成混凝土防壁、红黑战术界带、外侧禁区暗幕并约束单位/建造在走廊内。
+## Soft corridor bounds. Native supply gates can lie outside the playable strip.
 
 const CentralCity := preload("central_city.gd")
 
+var _truck_kind := -1
 var _world_id := 0
 var _half_z := 0.0
 var _half_x := 0.0
@@ -15,6 +15,8 @@ var _warn_t := 0.0
 
 
 func _ready() -> void:
+	var vehicle_script := load("res://scripts/vehicles/vehicle.gd") as Script
+	_truck_kind = int(vehicle_script.get_script_constant_map().Kind.TRUCK)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_warn_layer = CanvasLayer.new()
 	_warn_layer.layer = 97
@@ -81,15 +83,6 @@ func _build_corridor_bounds(arena: Node, hx: float, hz: float) -> void:
 	var length_x := hx * 2.0 + 16.0
 	var out_depth := maxf(hx - hz, 20.0)
 
-	# Materials: concrete fortification wall, crimson tactical border stripe, dark out-of-bounds shroud
-	var wall_mat := StandardMaterial3D.new()
-	wall_mat.albedo_color = Color(0.32, 0.34, 0.32)
-	wall_mat.roughness = 0.90
-	wall_mat.metallic = 0.08
-
-	var pillar_mat := StandardMaterial3D.new()
-	pillar_mat.albedo_color = Color(0.76, 0.24, 0.18)
-	pillar_mat.roughness = 0.65
 
 	var line_mat := StandardMaterial3D.new()
 	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -101,34 +94,12 @@ func _build_corridor_bounds(arena: Node, hx: float, hz: float) -> void:
 	shroud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shroud_mat.albedo_color = Color(0.06, 0.05, 0.05, 0.68)
 
-	var wall_mesh := BoxMesh.new()
-	wall_mesh.size = Vector3(length_x, 3.8, 3.2)
+
 	var line_mesh := BoxMesh.new()
 	line_mesh.size = Vector3(length_x, 0.18, 1.4)
 	var shroud_mesh := BoxMesh.new()
 	shroud_mesh.size = Vector3(length_x, 0.14, out_depth)
-	var pillar_mesh := BoxMesh.new()
-	pillar_mesh.size = Vector3(2.4, 5.2, 3.8)
-
 	for side: float in [-1.0, 1.0]:
-		var z_wall := side * (hz + 1.6)
-		# Physical static barrier so vehicles & infantry cannot cross out of the 21:9 lane
-		var body := StaticBody3D.new()
-		body.position = Vector3(0.0, 4.0, z_wall)
-		var shape := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(length_x, 12.0, 4.0)
-		shape.shape = box
-		body.add_child(shape)
-		_walls.add_child(body)
-
-		# Concrete retaining wall
-		var wm := MeshInstance3D.new()
-		wm.mesh = wall_mesh
-		wm.material_override = wall_mat
-		wm.position = Vector3(0.0, 1.9, z_wall)
-		_walls.add_child(wm)
-
 		# Tactical red boundary stripe just inside the wall
 		var lm := MeshInstance3D.new()
 		lm.mesh = line_mesh
@@ -145,15 +116,6 @@ func _build_corridor_bounds(arena: Node, hx: float, hz: float) -> void:
 		sm.position = Vector3(0.0, 0.22, side * (hz + out_depth * 0.5 + 2.5))
 		_walls.add_child(sm)
 
-		# Periodic red/concrete bunker bollards every 48m along the corridor wall
-		var x_pos := -hx + 24.0
-		while x_pos <= hx - 24.0:
-			var pm := MeshInstance3D.new()
-			pm.mesh = pillar_mesh
-			pm.material_override = pillar_mat
-			pm.position = Vector3(x_pos, 2.6, z_wall)
-			_walls.add_child(pm)
-			x_pos += 48.0
 
 
 func _clamp_units(game: Node, hz: float) -> void:
@@ -164,6 +126,8 @@ func _clamp_units(game: Node, hz: float) -> void:
 			var node := s as Node3D
 			if not is_instance_valid(node) or node.get("dead"):
 				continue
+			if node.get("net_puppet"):
+				continue
 			if absf(node.global_position.z) > limit_z:
 				node.global_position.z = clampf(node.global_position.z, -limit_z, limit_z)
 	var vehicles: Variant = game.get("vehicles")
@@ -171,6 +135,9 @@ func _clamp_units(game: Node, hz: float) -> void:
 		for v in (vehicles as Array):
 			var hull := v as Node3D
 			if not is_instance_valid(hull) or hull.get("dead") or hull.get("heli") != null:
+				continue
+			# SupplyNet spawns TRUCK at the map gate and sends it back after unloading.
+			if hull.get("kind") == _truck_kind or hull.get("net_puppet"):
 				continue
 			if absf(hull.global_position.z) > limit_z - 1.5:
 				hull.global_position.z = clampf(hull.global_position.z, -(limit_z - 1.5), limit_z - 1.5)
@@ -200,4 +167,6 @@ func _input(event: InputEvent) -> void:
 			_warn_label.position = get_viewport().get_mouse_position() + Vector2(16.0, -30.0)
 			_warn_label.show()
 			_warn_t = 0.85
+			if Engine.has_meta("community_build_rotation"):
+				Engine.get_meta("community_build_rotation").call("reset_pointer", command)
 			get_viewport().set_input_as_handled()

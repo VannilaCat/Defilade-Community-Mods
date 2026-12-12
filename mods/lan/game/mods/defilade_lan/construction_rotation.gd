@@ -3,7 +3,40 @@ extends Node
 const BUILD_DIRECTION := &"community_build_direction"
 const PLACEMENT_DIRECTION := &"community_placement_direction"
 
+var _building := false
+var _paused_input := false
+
+func reset_pointer(cmd: Node) -> void:
+	if is_instance_valid(cmd):
+		cmd.set("_dragging", false)
+		cmd.set("_boxing", false)
+		cmd.set("_shift_press", Vector2.INF)
+		cmd.set("_strike_drag", false)
+		cmd.set("_erasing", false)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree():
+		var game := get_tree().current_scene
+		if is_instance_valid(game) and game.has_method("net_build_match"):
+			reset_pointer(game.get("command"))
+
+func _process(_dt: float) -> void:
+	var game := get_tree().current_scene
+	if not is_instance_valid(game) or not game.has_method("net_build_match"):
+		return
+	var cmd: Node = game.get("command")
+	if not is_instance_valid(cmd):
+		return
+	var menu: Node = game.get("pause_menu")
+	var paused: bool = get_tree().paused or (is_instance_valid(menu) and menu.get("is_open"))
+	var building := bool(cmd.get("build_mode"))
+	if (_building and not building) or (paused and not _paused_input):
+		reset_pointer(cmd)
+	_building = building
+	_paused_input = paused
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.set_meta(&"community_build_rotation", self)
 
 func _exit_tree() -> void:
@@ -54,6 +87,41 @@ func align_facility(building: Facility) -> void:
 		return
 	building.rotation.y = atan2(axis.x, axis.z)
 
+func start_base_road_clear(supply: SupplyNet, plan: TownPlan, at: Vector3) -> bool:
+	if plan == null:
+		return true
+	var centre := Vector2(at.x, at.z)
+	var map_roads := mini(int(supply.get("_base_roads")), plan.roads.size())
+	for index in map_roads:
+		var road = plan.roads[index]
+		var nearest := Geometry2D.get_closest_point_to_segment(centre, road.a, road.b)
+		if centre.distance_squared_to(nearest) < pow(float(road.width) * 0.5 + 17.0, 2.0):
+			return false
+	return true
+
+
+func infantry_exit(building: Facility) -> Vector3:
+	var base := building.global_position
+	var edge := float(Facility.PAD[building.kind]) * 0.5
+	var preferred := base + building.global_basis.z * (edge + 4.0)
+	var game: Node = building.get("game")
+	var arena: Node = game.get("arena") if is_instance_valid(game) else null
+	if not is_instance_valid(arena):
+		return preferred
+	# Give a squad room to fan out behind the door. If the door faces a wall,
+	# choose an open exit at another side before producing the squad.
+	for radius: float in [edge + 4.0, edge + 8.0, edge + 12.0]:
+		for turn: int in [0, 1, -1, 2]:
+			var direction := building.global_basis.z.rotated(Vector3.UP, float(turn) * PI * 0.5)
+			var candidate := base + direction * radius
+			var at: Vector3 = game.call("_free_spot", candidate)
+			if at.distance_squared_to(candidate) > 4.0:
+				continue
+			var solid: Array = arena.call("solids_near", at + Vector3.UP * 0.85, 3.5)
+			if solid.is_empty() and absf(at.x) < float(arena.get("half")) - 5.0 and absf(at.z) < float(arena.get("half")) - 5.0:
+				return at
+	return preferred
+
 func encode(event: Array, building: Node3D) -> Array:
 	if building.has_meta(BUILD_DIRECTION):
 		event.append(building.get_meta(BUILD_DIRECTION))
@@ -82,8 +150,9 @@ func draw_arrow(command: Node, grid: Node, verts: PackedVector3Array, normals: P
 		return
 	var direction := Basis(Vector3.UP, atan2(axis.x, axis.z))
 	var origin := Vector3(at.x, at.y + 0.23, at.z)
-	var size := clampf(width * 0.35, 2.0, 5.0)
-	var ink := Color(0.35, 0.85, 1.0, 0.86)
+	var lookout := int(command.get("tool")) == CommandLayer.Tool.TOWER
+	var size := maxf(4.2, width * 0.5) if lookout else clampf(width * 0.35, 2.0, 5.0)
+	var ink := Color(1.0, 0.80, 0.22, 0.98) if lookout else Color(0.35, 0.85, 1.0, 0.86)
 	grid.call("_push_box", verts, normals, colours, origin + axis * size * 0.3,
 		Vector3(0.30, 0.06, size), ink, direction)
 	for side: float in [-1.0, 1.0]:

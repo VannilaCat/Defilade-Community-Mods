@@ -6,19 +6,19 @@ const SkirmishTools := preload("skirmish_tools.gd")
 var _protected := {}
 
 
-func apply(game: Node) -> void:
+func apply(game: Node, all_sides := false) -> void:
 	var supply: Node = game.get("supply")
 	var active := {}
 	for units: Variant in [game.get("soldiers"), game.get("vehicles"), supply.get("fobs"), supply.get("facilities")]:
 		if not units is Array:
 			continue
 		for unit: Node in units:
-			if not SkirmishTools.player_unit(game, unit):
+			if not is_instance_valid(unit) or (not all_sides and not SkirmishTools.player_unit(game, unit)):
 				continue
 			var hp: Variant = unit.get("hp")
 			if not (hp is float or hp is int):
 				continue
-			if unit.get("downed") and unit.get("captor") == null and unit.has_method(&"revive"):
+			if not all_sides and unit.get("downed") and unit.get("captor") == null and unit.has_method(&"revive"):
 				unit.call(&"revive")
 				hp = unit.get("hp")
 			if float(hp) <= 0.0:
@@ -31,7 +31,7 @@ func apply(game: Node) -> void:
 				unit.set("invulnerable", true)
 			elif float(hp) < DAMAGE_RESERVE:
 				unit.set("hp", DAMAGE_RESERVE)
-			if unit.has_method(&"gear_damaged") and bool(unit.call(&"gear_damaged")):
+			if not all_sides and unit.has_method(&"gear_damaged") and bool(unit.call(&"gear_damaged")):
 				unit.call(&"repair_gear")
 	for id in _protected.keys():
 		if not active.has(id):

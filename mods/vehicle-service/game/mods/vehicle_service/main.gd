@@ -241,7 +241,7 @@ func _service_nearby(game: Node, targets: Array[Node3D]) -> void:
 			served[best] = true
 		elif _damaged(best):
 			var maximum := float(best.call(&"max_hp"))
-			best.set("hp", minf(maximum, float(best.get("hp")) + _repair_rate * CHECK_INTERVAL))
+			best.set("hp", minf(maximum, float(best.get("hp")) + _repair_rate * CHECK_INTERVAL * (1.35 if int(best.get_meta("module296",0))>=2 else 1.0)))
 			served[best] = true
 		elif _wants_driver(best):
 			var crew: Node = best.get("crew")

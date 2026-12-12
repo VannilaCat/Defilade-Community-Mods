@@ -619,7 +619,7 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 
 	# Preload China & BMPT card textures
 	var mod_icons: Dictionary = {}
-	for key: String in ["himars","pantsir","d30"]:
+	for key: String in ["himars","pantsir","d30","t64"]:
 		mod_icons[key] = _load_file_texture(mods_dir.path_join("russian_armor/%s-card.png" % key))
 	mod_icons["bmpt"] = _load_file_texture(mods_dir.path_join("russian_armor/bmpt-card.png"))
 	for cn_key: Variant in cn_catalog.keys():
@@ -628,6 +628,7 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 
 	var roster_specs: Array[Dictionary] = [
 		# --- BLUE (乌军 9) ---
+		{"id":"blue_t64","faction":"blue","fidx":0,"role":"mbt","kind":"T72","tool":"T72","zh":"T-64 主战坦克","en":"T-64 MBT"},
 		{"id": "blue_leopard", "faction": "blue", "fidx": 0, "role": "mbt", "kind": "LEOPARD", "tool": "LEOPARD", "zh": "豹式主战坦克", "en": "Leopard MBT"},
 		{"id": "blue_bradley", "faction": "blue", "fidx": 0, "role": "ifv", "kind": "BRADLEY", "tool": "BRADLEY", "zh": "布雷德利步战车", "en": "M2 Bradley IFV"},
 		{"id": "blue_stryker", "faction": "blue", "fidx": 0, "role": "ifv", "kind": "STRYKER", "tool": "STRYKER", "zh": "斯特赖克装甲车", "en": "Stryker ICV"},
@@ -696,7 +697,8 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 				en_name = str(pair[1])
 
 		# Live HP directly from Vehicle.max_hp() / BMPT.max_hp()
-		var hp: float = _read_live_hp(veh_scr, bmpt_scr, kind_id, is_bmpt)
+		var is_t64: bool = str(spec.id)=="blue_t64"
+		var hp: float = 260.0 if is_t64 else _read_live_hp(veh_scr, bmpt_scr, kind_id, is_bmpt)
 
 		# Live Speed
 		var fwd_speed: float = _sarr_float(veh_scr, "TOP_SPEED", kind_id, 0.0)
@@ -711,11 +713,15 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			fwd_speed *= float(cn_spec["forward_scale"])
 		if is_cn and cn_spec.has("reverse_scale"):
 			rev_speed *= float(cn_spec["reverse_scale"])
-		if not is_cn and (kind_name == "T90" or kind_name == "T72"):
+		if not is_t64 and not is_cn and (kind_name == "T90" or kind_name == "T72"):
 			rev_speed = 1.0
 
 		# Live Ricochet & Armor multipliers
 		var ricochet: float = _sarr_float(veh_scr, "RICOCHET_CHANCE", kind_id, 0.0)
+		var profile_query: Callable = Engine.get_meta("community_tank_profile", Callable())
+		var tank_profile: Vector3 = profile_query.call(kind_id, "t64" if is_t64 else cn_key) if profile_query.is_valid() else Vector3.ZERO
+		if tank_profile != Vector3.ZERO:
+			ricochet = tank_profile.z
 		if is_bmpt:
 			var t72_id: int = int(kinds.get("T72", kind_id))
 			ricochet = _sarr_float(veh_scr, "RICOCHET_CHANCE", t72_id, ricochet)
@@ -763,7 +769,7 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			seats_deck = (bay_seats[kind_id] as Array).size()
 
 		# Live Pricing directly from SupplyNet.unit_price() + Command.TOOL_COST!
-		var raw_cost_f: float = float(tool_costs[tool_id]) if (tool_id >= 0 and tool_id < tool_costs.size()) else 0.0
+		var raw_cost_f: float = 390.0 if is_t64 else float(tool_costs[tool_id]) if (tool_id >= 0 and tool_id < tool_costs.size()) else 0.0
 		if is_cn and cn_spec.has("price"):
 			raw_cost_f = float(cn_spec["price"])
 		var live_fmap: Dictionary = live_prices.get(fk, {}) as Dictionary
@@ -794,6 +800,9 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			elif not is_cn and kind_name in ["T90", "T72"]:
 				reload_s = 7.6
 			var impact := float(cn_catalog.get(cn_key, {}).get("main_gun_impact", 0.0))
+			if tank_profile != Vector3.ZERO:
+				reload_s = tank_profile.x
+				impact = tank_profile.y
 			var main_detail := "直击伤害 %s · 高爆破片溅射%s" % [_fmt_num(tank_dmg), " · 跨地形越野加强" if (kind_name == "LEOPARD" or is_cn) else ""]
 			if impact > 0.0:
 				main_detail = "载具直击基础伤害 %s · 保留高爆破片溅射" % _fmt_num(impact) if zh else "Base damage on direct vehicle hit %s · HE fragment splash" % _fmt_num(impact)
@@ -813,12 +822,12 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			var sh: int = int(ammo_shells.get(kind_id, 24))
 			var bl: int = int(ammo_belts.get(kind_id, 4))
 			ammo_lines.append("主炮备弹：%d 发 · 机枪弹链：%d 条" % [sh, bl])
-			ammo_lines.append("补给消耗：%s 补给箱 · 装填耗时 %s s" % [_fmt_num(float(ammo_cost.get(kind_id, 2.0))), _fmt_num(float(ammo_time.get(kind_id, 40.0)))])
+			ammo_lines.append("补给消耗：%s 补给箱 · 基地补弹 %s s" % [_fmt_num(float(ammo_cost.get(kind_id, 2.0))), _fmt_num(float(ammo_time.get(kind_id, 40.0)) * 0.8)])
 			if cn_key == "ztz20":
 				specials.append("主动防御系统 (APS)：%d 次拦截充能，%s m 半径拦截来袭反坦克火箭/导弹" % [aps_charges, _fmt_num(aps_range)])
 				specials.append("高速倒车与越野加强（倒车极速 %s m/s，装填仅 %s s）" % [_fmt_num(rev_speed, 2), _fmt_num(reload_s)])
 			elif cn_key == "99ag":
-				specials.append("越野机动加强 + 爆反防护，正面高跳弹（%d%%）" % roundi(ricochet * 100.0))
+				specials.append("越野机动加强 · 连续方向减伤" if zh else "Improved mobility and continuous armor scaling")
 			elif kind_name == "LEOPARD":
 				specials.append("快速装填（%s s）+ 优秀越野机动与倒车（%s m/s）" % [_fmt_num(reload_s), _fmt_num(rev_speed)])
 			else:
@@ -847,7 +856,7 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			max_range = maxf(ifv_range, tow_reach)
 			ammo_lines.append("机炮弹匣：%d 发（×%d 弹箱） · 榴弹：%d 发 · ATGM：4 枚" % [bmpt_mag, int(ammo_belts.get(kind_id, 9)), bmpt_gstock])
 			ammo_lines.append("补给消耗：%s 补给箱 · 装填耗时 %s s" % [_fmt_num(float(ammo_cost.get(kind_id, 2.0))), _fmt_num(float(ammo_time.get(kind_id, 36.0)))])
-			specials.append("T-72 级主战底盘装甲与跳弹率（%d HP / %d%% 跳弹），无步兵载员舱" % [roundi(hp), roundi(ricochet * 100.0)])
+			specials.append("重装甲 · 无步兵载员舱" if zh else "Heavy armor, no passenger seats")
 			specials.append("支持切换交火优先级（默认 / 优先反步 / 优先反载具）")
 
 		elif kind_name == "BRADLEY":
@@ -1186,9 +1195,10 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 
 		if str(spec.id) == "blue_himars":
 			max_range = himars_max
-			ammo_lines = ["满载 6 枚 · 每轮 3 枚" if zh else "6 rockets carried · 3 per salvo"]
-			weapons = [{"name":"M142 榴霰空爆火箭" if zh else "M142 airburst rockets","range":"%s–%s m" % [_fmt_num(grad_min),_fmt_num(max_range)],"rate":"每轮 3 发 · 瞄准 12 秒" if zh else "3 rockets per salvo · 12 s aim","detail":"对步兵与载具造成范围伤害" if zh else "Area damage against infantry and vehicles"}]
+			ammo_lines = ["满载 6 枚 · 每轮 3 枚 · 补给 6 箱" if zh else "6 rockets · 3 per salvo · 6 crates"]
+			weapons = [{"name":"M142 空爆 / 高爆" if zh else "M142 Airburst / HE","range":"%s–%s m" % [_fmt_num(grad_min),_fmt_num(max_range)],"rate":"瞄准 12 秒 · 最小散布 28 m" if zh else "12 s aim · 28 m min spread","detail":"空爆 310 / 192 · 高爆按标准榴弹炮结算" if zh else "Airburst 310 / 192 · HE uses standard howitzer damage"}]
 			specials.clear()
+			specials.append("需建成研究所" if zh else "Research facility required")
 		elif str(spec.id) == "red_d30":
 			weapons[0]["name"] = "D-30 牵引榴弹炮" if zh else "D-30 towed howitzer"
 			specials.append("由牵引车运送，炮班展开后提供曲射支援。游戏性能和价格与乌军 M119 相同。" if zh else "Towed to position and deployed by its crew. Matches the Ukrainian M119 in game performance and price.")
@@ -1200,8 +1210,19 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			weapons[0]["range"] = "%s–%s m" % [_fmt_num(float(kub_spec.get("min_range",44.0))),_fmt_num(max_range)]
 			weapons.append({"name":"双联防空机炮" if zh else "Twin AA cannons","range":"%s m" % _fmt_num(float(gepard_spec.get("reach",230.0))),"rate":"%s RPM × 2" % _fmt_num(1.5*float(gepard_spec.get("rpm",550.0)),0),"detail":"每轮连射弹数 ×2 · 对空伤害 ×1.5" if zh else "Double burst size · aircraft damage ×1.5"})
 		# Resolve real in-game card texture for ALL 34 vehicles!
+		var plate:int=0
+		if Engine.has_meta("grade296") and str(spec.id)!="red_pantsir":
+			plate=int(Engine.get_meta("grade296").call(kind_name,"bmpt" if is_bmpt else ("t64" if is_t64 else cn_key)))
+		if plate>0:
+			ricochet=0.0
+			armor_front=impact_k*float(Engine.get_meta("factor296").call(plate,150.0,1.0))
+			armor_side=impact_k*float(Engine.get_meta("factor296").call(plate,150.0,0.0))
+			armor_rear=impact_k*float(Engine.get_meta("factor296").call(plate,150.0,-1.0))
 		var icon_tex: Texture2D = null
-		if str(spec.id) == "red_d30":
+		if is_t64:
+			icon_tex=mod_icons["t64"] as Texture2D
+			specials=["经济型主战坦克 · 重工直接生产，无需研究所" if zh else "Budget tank · factory only, no research required"]
+		elif str(spec.id) == "red_d30":
 			icon_tex = mod_icons["d30"] as Texture2D
 		elif str(spec.id) in ["blue_himars","red_pantsir"]:
 			icon_tex = mod_icons["himars" if str(spec.id) == "blue_himars" else "pantsir"] as Texture2D
@@ -1234,6 +1255,7 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			"hp": hp,
 			"fwd_speed": fwd_speed,
 			"rev_speed": rev_speed,
+			"plate296":plate,
 			"ricochet": ricochet,
 			"ricochet_fatigue": ric_fatigue,
 			"armor_front": armor_front,
@@ -1251,9 +1273,11 @@ static func collect(lobby_preview: bool = false) -> Dictionary:
 			"ammo_lines": ammo_lines,
 			"specials": specials,
 			"icon": icon_tex,
+			"preview": _load_file_texture(mods_dir.path_join("russian_armor/t64-preview.png")) if is_t64 else icon_tex,
 		})
 
 	var notes: Array[String] = [
+		"步兵反坦克导弹组自动搜索上限 400 m，实际受视线和武器射程限制。" if zh else "Infantry ATGM scan cap 400 m, subject to sight and effective range.",
 		"所有数值均在打开图鉴时直接读取当前运行中的引擎（SupplyNet / Vehicle / Launcher）与整合包脚本，随版本更新自动同步。",
 		"遭遇战实装价为 0 座产房无折扣状态；每多 1 座兵营/工厂享 -2%% 折扣（上限 -20%%），飞毛腿与东风-11 不享产能折扣。",
 		"反导拦截规则：每枚战术导弹至多承受立方体防空导弹（%d%%，%s m）与自行高炮（%d%%，%s m）各 1 次拦截。" % [

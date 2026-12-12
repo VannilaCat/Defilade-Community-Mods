@@ -7,7 +7,7 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 
-VERSION = "2.89"
+VERSION = "2.98"
 HERE = Path(__file__).resolve().parent
 PUBLICATION = HERE.parents[1]
 GAME_ROOT = PUBLICATION.parent
@@ -34,7 +34,7 @@ ZH_FILES = (
     "zh.gd", "zh_catalog.json", "zh_resources.zip", "avrt_src/avrt.def", "avrt_src/zh_avrt.c",
 )
 MOD_FILES = {
-    "russian-armor": ("russian_armor", ("bmpt.gd", "bmpt.glb", "bmpt-card.png", "bmpt-silhouette.png", "support_vehicle.gd", "himars_round.gd", "d30.glb", "d30-card.png", "d30-silhouette.png", "pantsir.glb", "himars.glb", "himars-card.png", "himars-silhouette.png", "pantsir-card.png", "pantsir-silhouette.png")),
+    "russian-armor": ("russian_armor", ("t64.gd", "t64.glb", "t64-preview.png", "t64-card.png", "t64-silhouette.png", "bmpt.gd", "bmpt.glb", "bmpt-card.png", "bmpt-silhouette.png", "support_vehicle.gd", "himars_round.gd", "d30.glb", "d30-card.png", "d30-silhouette.png", "pantsir.glb", "himars.glb", "himars-card.png", "himars-silhouette.png", "pantsir-card.png", "pantsir-silhouette.png")),
     "lan": ("defilade_lan", ("main.gd", "battle.gd", "allied_opening.gd", "commander_seats.gd", "objective_markers.gd", "join_state.gd", "lobby_state.gd", "battle_pings.gd", "construction_recovery.gd", "construction_rotation.gd", "community_lookout.gd", "central_city.gd", "corridor_field.gd", "net_tune.gd", "native_overlay.gd", "native_overlay.json", "mod.cfg")),
     "ai-grace": ("ai_grace", ("main.gd", "skirmish_tools.gd", "unit_protection.gd", "reinforcements.gd", "mod.cfg", "说明.txt")),
     "ready-strength": ("ready_strength", ("main.gd", "mod.cfg")),
@@ -103,37 +103,18 @@ def read_localization(archive):
         runtime_path = "Defilade-zh-CN/zh.gd"
         overlay_path = "Defilade-zh-CN/zh_resources.zip"
         refreshed = BytesIO()
-        with ZipFile(BytesIO(payload[overlay_path])) as old, ZipFile(refreshed, "w", ZIP_DEFLATED) as new:
-            for entry in old.infolist():
-                data = payload[runtime_path] if entry.filename == runtime_path else old.read(entry)
-                new.writestr(entry, data)
-        payload[overlay_path] = refreshed.getvalue()
+        with ZipFile(BytesIO(payload[overlay_path])) as old:
+            unchanged = old.read(runtime_path) == payload[runtime_path]
+        if not unchanged:
+            with ZipFile(BytesIO(payload[overlay_path])) as old, ZipFile(refreshed, "w", ZIP_DEFLATED) as new:
+                for entry in old.infolist():
+                    data = payload[runtime_path] if entry.filename == runtime_path else old.read(entry)
+                    new.writestr(entry, data)
+            payload[overlay_path] = refreshed.getvalue()
         readme = f"{root}/各组件说明/简体中文汉化.txt"
         if readme not in source.namelist():
             readme = f"{root}/说明.txt"
         return payload, strip_urls(source.read(readme))
-
-
-HAN = re.compile(r"[\u3400-\u9fff]")
-GD_STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
-
-
-def english_strings():
-    return dict(line.split("\t", 1) for line in (HERE / "en-strings.tsv").read_text(encoding="utf-8").splitlines() if line)
-
-
-def translate_gd(payload, path, words):
-    def replace(match):
-        value = match[0][1:-1]
-        if not HAN.search(value):
-            return match[0]
-        if value not in words:
-            raise ValueError(f"Missing English text in {path}: {value}")
-        return json.dumps(words[value], ensure_ascii=False)
-
-    code = payload.decode("utf-8")
-    return "".join(line if line.lstrip().startswith("#") else GD_STRING.sub(replace, line)
-                   for line in code.splitlines(keepends=True)).encode("utf-8")
 
 
 def read_china_update(archive):
@@ -164,15 +145,12 @@ def make_archive(localization, output, edition="bundle", english=False, china_up
         modules = MOD_FILES
         settings = "Defilade-zh-CN/settings.cfg"
         payload[settings] = re.sub(rb"(?m)^enabled\s*=\s*true\b", b"enabled=false", payload[settings], count=1)
-    words = english_strings() if english else {}
     update = read_china_update(china_update) if edition == "bundle" else {}
     for module, (folder, files) in modules.items():
         source = PUBLICATION / "mods" / module
         for name in files:
             path = f"mods/{folder}/{name}"
             payload[path] = update[path] if path in update else (source / "game" / path).read_bytes()
-            if english and name.endswith(".gd") and module != "vehicle-codex":
-                payload[path] = translate_gd(payload[path], path, words)
             if english and name == "说明.txt":
                 del payload[path]
         if not english and module != "lan":
@@ -191,10 +169,10 @@ def make_archive(localization, output, edition="bundle", english=False, china_up
             name = "assets/voices/" + clip
             payload["mods/china_armor_preview/" + name] = (voice_root / name).read_bytes()
         for path in CHINA_FILES:
-            payload[path] = translate_gd(update[path], path, words) if english and path.endswith(".gd") else update[path]
+            payload[path] = update[path]
         howitzer = "mods/china_armor_preview/tracked_howitzer.gd"
         script = (PUBLICATION / "mods/china-armor/game" / howitzer).read_bytes()
-        payload[howitzer] = translate_gd(script, howitzer, words) if english else script
+        payload[howitzer] = script
         for key in (*CHINA_MODELS, "z20"):
             figure = f"mods/china_armor_preview/assets/silhouettes/{key}.png"
             payload[figure] = (PUBLICATION / "mods/china-armor/game" / figure).read_bytes()
@@ -202,11 +180,14 @@ def make_archive(localization, output, edition="bundle", english=False, china_up
             payload[path] = (PUBLICATION / "mods/china-armor/game" / path).read_bytes()
         docs["Unit data/Vehicle cards.png" if english else "各组件说明/载具图标.png"] = (HERE / "Vehicle cards.png").read_bytes()
         docs["Unit data/Vehicle silhouettes.png" if english else "各组件说明/中国载具剪影.png"] = (HERE / "Vehicle silhouettes.png").read_bytes()
-        data_name = f"Chinese vehicle stats-v{VERSION}.md" if english else f"中国阵营载具数据-v{VERSION}.md"
-        data_folder = "Unit data" if english else "各组件说明"
         report_name = f"Validation-v{VERSION}.md" if english else f"验证报告-v{VERSION}.md"
         docs[report_name] = (HERE / report_name).read_bytes()
-        docs[f"{data_folder}/{data_name}"] = (HERE / data_name).read_bytes()
+        # Apply the tested English scripts, CSV and native overlay together.
+        if english:
+            for path in payload:
+                localized = HERE / "english" / path
+                if localized.is_file():
+                    payload[path] = localized.read_bytes()
         lobby_path = "mods/defilade_lan/main.gd"
         payload[lobby_path], replaced = re.subn(
             rb'(?m)^const BUNDLE_VERSION := "[^"\r\n]*"', f'const BUNDLE_VERSION := "{VERSION}"'.encode("ascii"), payload[lobby_path]

@@ -6,10 +6,10 @@ enum Message { IDENTITY, READY, SEAT, COLOUR, STATE, NAME, FACTION }
 enum Player { CONNECTING, UNREADY, READY }
 enum Slot { OPEN, COMPUTER, CLOSED }
 enum Mode { TWO_V_TWO, FOUR_WAY, THREE_V_THREE, FOUR_V_FOUR, FIVE_V_FIVE, SIX_WAY, EIGHT_WAY }
-enum Map { VILLAGE, CENTRAL_CITY, DESERT_TOWNS, VILLAGES, COUNTRYSIDE, RIVERS, CORRIDOR, TWIN, DESERT_PLAIN, SNOW_VILLAGE }
+enum Map { VILLAGE, CENTRAL_CITY, DESERT_TOWNS, VILLAGES, COUNTRYSIDE, RIVERS, CORRIDOR, TWIN, DESERT_PLAIN, SNOW_VILLAGE, SMALL_PLOTS }
 enum Army { BLUE, RED, CHINA }
 
-const PREFIX := "DEFI_LOBBY_289_MAP3:"
+const PREFIX := "DEFI_LOBBY_298_STATE12:"
 const HOST := 1
 const MAX_PLAYERS := 10
 const OBSERVERS := 4
@@ -37,11 +37,22 @@ const PVE_FIELDS := [
 const WAVE_BIAS_RULE := PVE_RULE + 9
 const OBSERVERS_RULE := WAVE_BIAS_RULE + 1
 const TEAM_INCOME_RULE := OBSERVERS_RULE + 1
-const RULE_COUNT := TEAM_INCOME_RULE + 2
+const VICTORY_RULE := TEAM_INCOME_RULE + 2
+const PLAYER_INCOME_RULE := VICTORY_RULE + 1
+const AMMO_INCOME_RULE := PLAYER_INCOME_RULE + 1
+const PEACE_RULE := AMMO_INCOME_RULE + 1
+const RTT_RULE := PEACE_RULE + 1
+const BRIDGE_RULE := RTT_RULE + 1
+const RULE_COUNT := BRIDGE_RULE + 1
+const AMMO_INCOMES := [100, 150, 200, 300]
+const PLAYER_INCOMES := [50, 100, 150, 200, 300]
 const TEAM_INCOME_DEFAULT := 100
 const TEAM_INCOME_MAX := 400
 const BASE_HP_CHOICES := [1, 2, 5, 10, 20]
 const MAP_SIZE_RULE := 0
+const TICKETS_RULE := 1
+const MIN_TICKETS := 50
+const MAX_TICKETS := 3000
 const LARGE := 2
 const EXTRA_LARGE := 3
 const SUPER_LARGE := 4
@@ -646,6 +657,8 @@ func _receive_state(payload: StreamPeerBuffer, next_revision: int) -> void:
 		next_rules.append(payload.get_u16())
 	if next_rules[PVE_RULE] > 1 or next_rules[WAVE_BIAS_RULE] > 2 or next_rules[OBSERVERS_RULE] > 1:
 		return
+	if next_rules[VICTORY_RULE] > 1 or next_rules[PLAYER_INCOME_RULE] not in PLAYER_INCOMES:
+		return
 	for side in 2:
 		var income := next_rules[TEAM_INCOME_RULE + side]
 		if income > TEAM_INCOME_MAX or income % 25 != 0:
@@ -655,12 +668,18 @@ func _receive_state(payload: StreamPeerBuffer, next_revision: int) -> void:
 		var value := next_rules[PVE_RULE+1+i]
 		if value < int(field[1]) or value > int(field[2]) or (value-int(field[1])) % int(field[4]) != 0:
 			return
+	if next_rules[TICKETS_RULE] < MIN_TICKETS or next_rules[TICKETS_RULE] > MAX_TICKETS:
+		return
+	if next_rules[BRIDGE_RULE] not in [0,1] or next_rules[PEACE_RULE] not in [0,1,2,3,5] or next_rules[RTT_RULE] not in [0,1]:
+		return
+	if next_rules[AMMO_INCOME_RULE] not in AMMO_INCOMES:
+		return
 	var next_mode: int = next_rules[MODE_RULE]
 	var map_id := next_rules[MAP_RULE]
 	var map_size := next_rules[MAP_SIZE_RULE]
-	if next_mode < Mode.TWO_V_TWO or next_mode > Mode.EIGHT_WAY or map_id < 0 or map_id > Map.SNOW_VILLAGE:
+	if next_mode < Mode.TWO_V_TWO or next_mode > Mode.EIGHT_WAY or map_id < 0 or map_id > Map.SMALL_PLOTS or (map_id == Map.SMALL_PLOTS and next_mode == 4):
 		return
-	if (map_size < 0 or map_size > (SUPER_LARGE if map_id == Map.TWIN else EXTRA_LARGE) or (map_id == Map.CORRIDOR and map_size != EXTRA_LARGE)
+	if (map_size < 0 or map_size > (SUPER_LARGE if map_id in [Map.TWIN,Map.SMALL_PLOTS] else EXTRA_LARGE) or (map_id == Map.CORRIDOR and map_size != EXTRA_LARGE)
 			or ((map_id == Map.CENTRAL_CITY or map_id >= Map.TWIN) and map_size < LARGE)
 			or (map_id >= Map.DESERT_TOWNS and map_id < Map.CORRIDOR and map_size > LARGE)):
 		return

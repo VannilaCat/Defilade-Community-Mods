@@ -28,6 +28,7 @@ const VEHICLE_NAMES := {
 	"UGV": "地面无人车", "SCUD": "飞毛腿导弹车", "T72": "T-72 坦克", "BM13": "BM-13 喀秋莎",
 }
 const SPAWN_ATTEMPTS := 24
+const BMPT := 12075
 const SkirmishTools := preload("skirmish_tools.gd")
 
 var _vehicle: Script
@@ -97,13 +98,15 @@ func _refresh_vehicles(picker: OptionButton) -> void:
 		for key: String in VEHICLE_NAMES:
 			if not _vehicle_kinds.has(key): continue
 			var id := int(_vehicle_kinds[key])
-			if chinese and mapped.has(id): continue
+			if (chinese and mapped.has(id)) or (russian and key == "BRADLEY"): continue
 			var missing := key == "TECHNICAL" and not _pickup_available
-			picker.add_item(("BMPT Terminator" if key == "BRADLEY" and russian else str(VEHICLE_NAMES[key])) + ("（Demo 缺模型）" if missing else ""), id)
+			picker.add_item(str(VEHICLE_NAMES[key]) + ("（Demo 缺模型）" if missing else ""), id)
 			if missing: picker.set_item_disabled(picker.item_count - 1, true)
 		picker.add_item("M142 海马斯",12871)
 		picker.add_item("D-30 牵引榴弹炮",12873)
 		picker.add_item("铠甲-S1 弹炮防空车",12872)
+		picker.add_item("T-64",12874)
+		picker.add_item("BMPT Terminator", BMPT)
 		picker.set_meta("china_roster",chinese)
 		picker.set_meta("bmpt_roster",russian)
 	if Engine.has_meta("community_china_trainer"):
@@ -165,26 +168,23 @@ func _summon_seat(game: Node, enemy: bool) -> Vector2i:
 	return result
 
 
-func summon(game: Node, vehicle: bool, kind: int, enemy: bool = false) -> String:
+func summon(game: Node, vehicle: bool, kind: int, enemy: bool = false, requested: Vector3 = Vector3.INF) -> String:
 	if game.get("map") == null or game.get("arena") == null:
 		return "地图仍在加载"
 	var seat := _summon_seat(game, enemy)
 	if seat.x < 0:
 		return "找不到可召唤的敌军基地" if enemy else "当前没有可控制的队伍"
 	var team := seat.x
-	var supply: Node = game.get("supply")
-	if vehicle and kind == _vehicle_kinds.get("BRADLEY", -1) \
-			and int(game.call("faction_of", team)) == int(_faction.get_script_constant_map().Kind.RED) \
-			and not team in Engine.get_meta("community_china_teams", PackedByteArray()) \
-			and not supply.call(&"researched", team, seat.y):
-		return "BMPT 需要先建成研究所"
+	if vehicle and kind == _vehicle_kinds.get("BRADLEY", -1) and int(game.call("faction_of", team)) == int(_faction.get_script_constant_map().Kind.RED) \
+			and team not in Engine.get_meta("community_china_teams", PackedByteArray()):
+		kind = BMPT
 	if vehicle and kind == _vehicle_kinds.get("TECHNICAL", -1) and not _pickup_available:
 		return "当前 Demo 缺少武装皮卡模型"
 	if not vehicle and kind == 101 and not game.get("cfg").get("drones"):
 		return "本局关闭了无人机，无法召唤无人机操作组"
-	var point := _spawn_point(game, seat, vehicle)
+	var point := _spawn_point(game, seat, vehicle, requested)
 	if not point.is_finite():
-		return "出生区附近没有空位"
+		return "目标附近没有安全空地" if requested.is_finite() else "出生区附近没有空位"
 	var old_force := int(_supply.get("ordering_force"))
 	_supply.set("ordering_force", seat.y)
 	var unit: Node
@@ -196,10 +196,10 @@ func summon(game: Node, vehicle: bool, kind: int, enemy: bool = false) -> String
 	return "" if is_instance_valid(unit) else "单位未能生成"
 
 
-func _spawn_point(game: Node, seat: Vector2i, vehicle: bool) -> Vector3:
-	var home: Vector3 = game.call(&"_home", seat.x)
+func _spawn_point(game: Node, seat: Vector2i, vehicle: bool, requested: Vector3 = Vector3.INF) -> Vector3:
+	var home: Vector3 = requested if requested.is_finite() else game.call(&"_home", seat.x)
 	var supply: Node = game.get("supply")
-	if supply.call(&"split", seat.x):
+	if not requested.is_finite() and supply.call(&"split", seat.x):
 		var base_distance := INF
 		var own_home := Vector3.INF
 		for base: Node3D in supply.get("fobs"):
@@ -226,12 +226,19 @@ func _spawn_point(game: Node, seat: Vector2i, vehicle: bool) -> Vector3:
 		var index := _spawn_index + attempt
 		var angle := (float(index % 12) / 11.0 - 0.5) * PI
 		var point := home + inward.rotated(Vector3.UP, angle) * (24.0 + 8.0 * float(posmod(index, 5)))
+		if requested.is_finite():
+			angle = TAU * float(attempt % 7) / 7.0
+			point = home if attempt == 0 else home + Vector3(cos(angle), 0.0, sin(angle)) * (4.0 + 4.0 * floorf(float(attempt - 1) / 7.0))
 		if vehicle:
 			point = game.call(&"_free_vehicle_spot", point, taken)
 		else:
 			point = game.call(&"_free_spot", point)
 		if not point.is_finite() or absf(point.x) > half or absf(point.z) > half:
 			continue
+		if requested.is_finite():
+			var nearby: Array = game.get("arena").call("solids_near", point + Vector3.UP, 3.0 if vehicle else 1.8)
+			if point.distance_squared_to(home) > 225.0 or not nearby.is_empty():
+				continue
 		if taken.any(func(other): return point.distance_squared_to(other) < clear_sq):
 			continue
 		if not vehicle and (game.get("soldiers") as Array).any(func(body):
@@ -243,10 +250,12 @@ func _spawn_point(game: Node, seat: Vector2i, vehicle: bool) -> Vector3:
 
 
 func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3, force: int = -1, controlled: bool = true) -> Node:
-	var support := kind in [12871,12872,12873]
+	var support := kind in [BMPT,12871,12872,12873,12874]
 	var support_id := kind
 	if support:
-		kind = int(_vehicle_kinds.GRAD if kind == 12871 else (_vehicle_kinds.ARTILLERY if kind == 12873 else _vehicle_kinds.SAM))
+		if not Engine.has_meta("community_china_trainer"):
+			return null
+		kind = int(_vehicle_kinds.T72 if kind == 12874 else _vehicle_kinds.BRADLEY if kind == BMPT else (_vehicle_kinds.GRAD if kind == 12871 else (_vehicle_kinds.ARTILLERY if kind == 12873 else _vehicle_kinds.SAM)))
 	elif kind >= 10000:
 		if not Engine.has_meta("community_china_trainer"):
 			return null
@@ -268,7 +277,7 @@ func _spawn_vehicle(game: Node, team: int, kind: int, point: Vector3, force: int
 	var hull: Node3D
 	if support:
 		hull = Engine.get_meta("community_china_trainer").call("_support_hull",support_id)
-	elif (kind == int(_vehicle_kinds.GRAD) and int(game.call("faction_of",team)) == 0 or kind == int(_vehicle_kinds.LEOPARD) and int(game.call("faction_of",team)) == 1) and not team in Engine.get_meta("community_china_teams",PackedByteArray()):
+	elif (kind in [int(_vehicle_kinds.GRAD),int(_vehicle_kinds.T72)] and int(game.call("faction_of",team)) == 0 or kind == int(_vehicle_kinds.LEOPARD) and int(game.call("faction_of",team)) == 1) and not team in Engine.get_meta("community_china_teams",PackedByteArray()):
 		hull = _vehicle.new()
 	else:
 		hull = (Engine.get_meta("community_vehicle_factory").call(team, kind) if Engine.has_meta("community_vehicle_factory") else _vehicle.new()) as Node3D

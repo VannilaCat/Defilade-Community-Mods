@@ -24,8 +24,8 @@ const EXTRA_LARGE_NAME := "超大版本"
 # 名称, 默认值, 最小, 最大, 步长, 说明
 const PREPARATION_FIELDS := [
 	["grace_minutes", 5.0, 0.0, 30.0, 0.5, "防御准备期（分钟）", "开局后这段时间内 AI 不出兵、不进攻。0 = 关闭"],
-	["player_tickets", 200, 0, 1000, 10, "玩家起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
-	["ai_tickets", 200, 0, 1000, 10, "AI 起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
+	["player_tickets", 200, 0, 3000, 10, "玩家起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
+	["ai_tickets", 200, 0, 3000, 10, "AI 起始票数", "征服模式。0 = 不修改（用游戏菜单的设置）"],
 	["ai_supply_pct", 0, 0, 400, 10, "AI 补给倍率（%）", "AI 每车补给的百分比，10～400。0 = 用游戏菜单的设置"],
 	["ai_wave_scale", 1.0, 0.5, 4.0, 0.1, "AI 每波进攻兵力倍率", "AI 攒够「原值 × 倍率」的兵力才发起一波进攻。越大每波越大、间隔越长"],
 	["bonus_supply", 0, 0, 5000, 100, "反攻奖励：补给", "防御准备期结束时一次性给 AI 的补给点数"],
@@ -43,6 +43,7 @@ const BATTLE_FIELDS := [
 	["infantry_mag_floor", 0, 0, 30, 1, "步兵备用弹匣保底", "自动补齐己方步兵的备用弹匣。0 = 关闭。保存后生效"],
 ]
 const PREPARATION_FLAGS := [
+	["rtt_fog", false, "实时 RTT 视野", "下次单人遭遇战生效"],
 	["hold_tickets", true, "防御准备期内双方票数不减少", "避免玩家趁 AI 不动时占旗扣掉 AI 的票"],
 	["show_countdown", true, "屏幕上显示防御准备期倒计时", ""],
 ]
@@ -114,6 +115,8 @@ var _instant_production: CheckButton
 var _summon_infantry: OptionButton
 var _summon_vehicle: OptionButton
 var _summon_side: OptionButton
+var _summon_at_cursor: CheckBox
+var _summon_pick := {}
 
 
 func _init() -> void:
@@ -991,6 +994,9 @@ func _build_ui(reinforcement_ready: bool) -> void:
 	_summon_side.add_item("召唤给自己")
 	_summon_side.add_item("召唤给敌军")
 	reinforcements.add_child(_summon_side)
+	_summon_at_cursor = CheckBox.new()
+	_summon_at_cursor.text = "点击地图指定出生位置"
+	reinforcements.add_child(_summon_at_cursor)
 	_summon_infantry = _add_summon_row(reinforcements, "召唤小队", false)
 	_summon_vehicle = _add_summon_row(reinforcements, "召唤载具", true)
 	_summon_side.item_selected.connect(func(index: int):
@@ -1093,8 +1099,19 @@ func _summon(picker: OptionButton, vehicles: bool) -> void:
 	var kind := picker.get_selected_id()
 	if kind < 0:
 		return
-	var problem := _reinforcements.summon(game, vehicles, kind, _summon_side.selected == 1)
-	_show_toast("已召唤 " + picker.get_item_text(picker.selected) if problem.is_empty() else problem, 3.0)
+	var enemy := _summon_side.selected == 1
+	var label := picker.get_item_text(picker.selected)
+	if _summon_at_cursor.button_pressed:
+		_summon_pick = {"game": game.get_instance_id(), "vehicle": vehicles, "kind": kind, "enemy": enemy, "label": label}
+		_panel.hide()
+		_show_toast("左键点击地图空地生成 · Esc 或右键取消", 5.0)
+		return
+	_finish_summon(game, vehicles, kind, enemy, label, Vector3.INF)
+
+
+func _finish_summon(game: Node, vehicle: bool, kind: int, enemy: bool, label: String, at: Vector3) -> void:
+	var problem := _reinforcements.summon(game, vehicle, kind, enemy, at)
+	_show_toast("已召唤 " + label if problem.is_empty() else problem, 3.0)
 
 
 func _add_fields(parent: VBoxContainer, fields: Array, flags: Array) -> void:
@@ -1189,6 +1206,7 @@ func _room_action(action: int) -> void:
 		room.call("training_action", action)
 
 func _toggle_panel() -> void:
+	_summon_pick.clear()
 	if _training_room() != null:
 		_panel.hide()
 		_room_panel.visible = not _room_panel.visible
@@ -1206,6 +1224,29 @@ func _toggle_panel() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if not _summon_pick.is_empty():
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE or e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+			_summon_pick.clear()
+			get_viewport().set_input_as_handled()
+			return
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var game := _active_skirmish()
+			if game == null or game.get_instance_id() != int(_summon_pick.game):
+				_summon_pick.clear()
+				return
+			var hovered := get_viewport().gui_get_hovered_control()
+			if hovered != null and hovered.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+				return
+			var command: Node = game.get("command")
+			var at: Vector3 = command.call("_ground_under_mouse") if is_instance_valid(command) else Vector3.INF
+			if not at.is_finite():
+				_show_toast("请选择地图内的空地", 3.0)
+				return
+			var pick := _summon_pick
+			_summon_pick = {}
+			_finish_summon(game, bool(pick.vehicle), int(pick.kind), bool(pick.enemy), str(pick.label), at)
+			get_viewport().set_input_as_handled()
+			return
 	if e is InputEventKey and e.pressed and not e.echo:
 		var ke := e as InputEventKey
 		if ke.keycode == HOTKEY or (ke.ctrl_pressed and ke.keycode == KEY_M):
@@ -1214,6 +1255,11 @@ func _input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if bool(conf.get("rtt_fog",false)) != Engine.has_meta("community_rtt_solo"):
+		if conf.get("rtt_fog",false):
+			Engine.set_meta("community_rtt_solo",true)
+		else:
+			Engine.remove_meta("community_rtt_solo")
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0:

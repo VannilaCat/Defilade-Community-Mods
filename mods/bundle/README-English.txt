@@ -1,4 +1,16 @@
-Defilade Demo Community Mod Pack v2.89 — English Edition
+Defilade Demo Community Mod Pack v2.98 — English Edition
+
+All players need room build 2.98-state12. Updated custom wrecks, silhouettes, M142 ammo controls, AI steering and construction. Infantry check the current small-arms range before engaging. Sandbox T-64, range rings and indirect ranges corrected. RTT uses the standard fog shader. Removed empty walled yards and physical Steel Corridor barriers. Supply trucks can cross the boundary. HIMARS needs research. T-64 base cost restored to 390. BMPT shows grenade stock on the lower-left panel. Excavator hotfix restores construction travel on regular maps. Small Plots now has wider marked causeways, central buildings and a fix for excavators dropping construction orders. In solo skirmish, pick a community map on the right and change size on the side selection page. Steel Corridor uses its largest size.
+Ukraine can produce the low-cost T-64 without research. Live RTT vision defaults on and may be disabled. Model adapted with material, scale and animation changes.
+T-64 MBT [MAIN BATTLE TANK] by Muhamad Mirza Arrafi, Sketchfab 58321766e5b64399aa2679ca6f6da297, CC BY 4.0
+
+F10 → Map → Small Plots - Community. Pick 4/6/8 FFA or 2v2, 3v3, 4v4. One island per seat. Standard plots are 130 m square. Large and XL plots are 150 m square. A 32 m causeway leads to the octagonal center island (256 m across flats) by default. Islands only removes every crossing.
+Every 10 seconds, each seat with a home base receives 75 supply and each active home base receives 4 crates. Holding the center doubles both before room multipliers and the per-minute supply cap. The center also controls conquest ticket pressure. Keep access lanes clear. Outposts may link to HQ. Enable vehicles for AI airlifts on isolated islands.
+
+
+
+
+v2.90 adds base elimination, cooperative pause, human income multipliers and map-click spawning in F8. The lobby fragments startup data for small-MTU links and can recover missing starting bases, buildings and infantry.
 
 New vehicles: Ukrainian M142 HIMARS and Russian Pantsir-S1. The user-supplied WARNO mod models belong to their respective creators.
 
@@ -39,7 +51,7 @@ For manual installation, merge the contents of the package's game folder into th
 
 Multiplayer
 
-English and Chinese editions can play together on v2.89 and the same game build. Everyone in the room should upgrade to this release, which uses room version 2.89-map3 (LAN Lobby v0.29). The lobby and trainer use the installed language. Battlefield team names can follow the host's language. F10 rooms recover missing parts of the initial state individually. Small orders have a redundant copy and the host executes each sequence once. The host shares compression work for live broadcasts and limits bursts of cosmetic sounds and blood effects. When more than 40 retired bodies accumulate, it gradually removes those older than 42 seconds.
+English and Chinese editions use room build 2.98-state12. All players need v2.98 and the same game build. F10 includes a ticket or base-elimination victory condition and a separate supply delivery multiplier for human seats. Players on a single side against AI can pause and issue orders. The F8 Reinforcements tab can spawn the selected unit at a map location.
 
 Open F10. One player hosts a room and the others join over a LAN or a shared virtual LAN. If discovery fails, enter the host's LAN IPv4 address and UDP port (default 24650). Set your seat, faction and colour, choose Ready, then let the host start the match. Team modes range from 2v2 to 5v5. Free-for-all supports 4, 6 or 8 seats, with vacant seats filled by AI. Eliminated hosts spectate until the remaining sides finish. Mixed-team AI keeps recruiting infantry and replaces missing supply trucks when it can afford them. Stock maps follow the game's own availability rules.
 
@@ -64,6 +76,7 @@ Troubleshooting
 
 - If F8 is missing, open Troubleshooting and run Repair Mod Pack.bat. Installation Diagnostics.bat in the same folder writes %LOCALAPPDATA%\DefiladeMods\install-diagnostics.txt.
 - For a frozen picture, close the game and run Launch Stable.bat from the top level; it uses the stable rendering thread for that launch. For Vulkan device loss or a black screen, open Troubleshooting and run Launch OpenGL.bat. Clear Renderer Fallback.bat clears the game's saved fallback flag and creates a backup. Restore Renderer Fallback.bat restores that backup.
+- If Windows Security quarantines avrt.dll, check Protection History and verify the published archive checksum before reinstalling with Install Mod Pack.bat. On NVIDIA systems with Vulkan startup crashes, the NVIDIA App global setting Vulkan/OpenGL present method can be set to Prefer layered on DXGI swapchain.
 - If the game still crashes, keep godot.log from %APPDATA%\Godot\app_userdata\Defilade\logs and note when it happened and which launch mode was used.
 
 Free to share under LICENSE.txt. Commercial use requires the author's written permission.
@@ -96,6 +109,6 @@ Spectators are automatically ready after joining the room. Switching back to a p
 
 v2.88 opens the codex with adjusted recruit prices and filters to recruitable entries with changed costs. PLZ-05 and M119 now share their range. Aim and reload times are 12 and 9 seconds for PLZ-05, and 10 and 12 seconds for M119. M119 costs 15% more. BMPT reloads its cannon magazine in six seconds, traverses and fires faster, fires two ATGMs per volley, and costs 110% of the T-90 under the same conditions. The wider lobby includes author credits and copyright terms.
 
-In a standard v2.89 skirmish, the M119, D-30 and PLZ-05 howitzers have a maximum range of 520 metres.
+In a standard v2.90 skirmish, the M119, D-30 and PLZ-05 howitzers have a maximum range of 520 metres.
 
 D-30 howitzer — 42manako, Sketchfab model 0f37641766054d9c9ff0666158b26426, CC BY 4.0. Model supplied unchanged. Card and silhouette rendered from the model.
