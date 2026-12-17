@@ -1,3 +1,5 @@
+> **Steam 正式版 v0.1.247**　[下载 EA.3.8](https://github.com/VannilaCat/Defilade-Community-Mods/releases/tag/v1.0.0-EA.3.8) · [安装说明及校验值](Defilade-EA/README.md)　下方说明适用于 Demo。
+
 <div align="center">
 
 # 🎖️ Defilade Demo 社区整合包 & 简体中文汉化

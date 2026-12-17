@@ -1,0 +1,1591 @@
+{
+  "edition": "Defilade-EA",
+  "appid": "5246700",
+  "build": "27469861",
+  "version": "1.0.0-EA.3.8",
+  "files": [
+    {
+      "path": "avrt.dll",
+      "sha256": "C39116E6EF4FBAA683CD9F63167A1ED952CA94877D9B0F693B6632FA7FA676A8",
+      "bytes": 10752
+    },
+    {
+      "path": "Defilade-zh-CN/settings.cfg",
+      "sha256": "C092951A985A5373633FE77FDB2E0F3454F4199EB79E31B2E4B945A5BB46DE4E",
+      "bytes": 39
+    },
+    {
+      "path": "mods/aa_scud_intercept/main.gd",
+      "sha256": "54C333161D5E79DA714157C014347AB8EF5B040890C54703B4DC39A28A18C959",
+      "bytes": 17332,
+      "ea3": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea31": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea31f8": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea32": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea32map": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea33": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751",
+      "ea34": "F3117174E3053D8EA31A4174BB10CF3663117A3CD9B002E8A8CA3202B1B43751"
+    },
+    {
+      "path": "mods/aa_scud_intercept/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/ai_grace/main.gd",
+      "sha256": "0F863087AA8247451D0A02F2927947C5E655F346CCAA9E5D248CC36EB9E36A28",
+      "bytes": 56047,
+      "ea3": "1F74CD755D71E57DB9B2E697ED41525A2D22F0439D83FE50B4428912EBF37903",
+      "ea31": "4222EEDC1BF894158076524B484C5C80435A008E64720A81D5959B33508224F9",
+      "ea31f8": "9F93012F5D4965194BC4E86A0E3693E8B97691379F64DE2BB6B936F5D962C00D",
+      "ea32": "28AB3AB97C52E6A025A119A10A3A159A225F1942E4FA0D6663E2CC18588CA5FC",
+      "ea32map": "28AB3AB97C52E6A025A119A10A3A159A225F1942E4FA0D6663E2CC18588CA5FC",
+      "ea33": "46A3570F1572C7029305C38AE492F9974FFABE8EA6AFEA14C0B23109708C0DD5",
+      "ea34": "C8A7E8E559CF73E7F66AD0128DA30A2AE244E2A5787879147C2512608D14E66D",
+      "ea35": "64F0A4A92C989A086F42B55B0CD63CC13428C251F85CDA81B6A59DA52589DFE5",
+      "ea36": "64F0A4A92C989A086F42B55B0CD63CC13428C251F85CDA81B6A59DA52589DFE5"
+    },
+    {
+      "path": "mods/ai_grace/mod.cfg",
+      "sha256": "AC2C82F2020FC08F23A33EB7581B03009B71285E8D4087C88262945EC6D102A6",
+      "bytes": 464,
+      "ea31": "EAD724E88249F7D9086B72A818FACD83C44E28F98E815B4548B1FFA4C1DB81DE",
+      "ea31f8": "EAD724E88249F7D9086B72A818FACD83C44E28F98E815B4548B1FFA4C1DB81DE",
+      "ea3": "EAD724E88249F7D9086B72A818FACD83C44E28F98E815B4548B1FFA4C1DB81DE"
+    },
+    {
+      "path": "mods/ai_grace/reinforcements.gd",
+      "sha256": "2DE4FA568430AC1BD4A6A7BE4E7B2D28DF876E03E299BC01A9A07859899A65F4",
+      "bytes": 16746
+    },
+    {
+      "path": "mods/ai_grace/skirmish_tools.gd",
+      "sha256": "560BADD0AE8B00340E82B5EE261B98D387B0D690A93FC136AB26D02CA3B3D350",
+      "bytes": 15331
+    },
+    {
+      "path": "mods/ai_grace/unit_protection.gd",
+      "sha256": "59A01CF49348EDD646C049AD9C3C82EB2A6DC96F9F449F64256FEC6E523A5216",
+      "bytes": 2086,
+      "ea3": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea31": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea31f8": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea32": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea32map": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea33": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea34": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea35": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA",
+      "ea36": "9A5DC8FE91AC4606E381ED9ED7C1CD1D0ED66730546B5DA12EC4458629B90FBA"
+    },
+    {
+      "path": "mods/ai_grace/说明.txt",
+      "sha256": "9C87FAFDE6C44D5A82C24A77EF76E8DFCC1FBDC9C51FA130F274B0729D4084C8",
+      "bytes": 4062,
+      "ea31": "222307A3062B696C98581FF6B4CCB78B298851C24BBECD1E19AAE5B0FD0F1A67",
+      "ea31f8": "222307A3062B696C98581FF6B4CCB78B298851C24BBECD1E19AAE5B0FD0F1A67",
+      "ea3": "222307A3062B696C98581FF6B4CCB78B298851C24BBECD1E19AAE5B0FD0F1A67",
+      "ea32": "7B3F1A90ABD789FEE3858294AA27DD151E91DE2F94E90C40CC9A08B6B1F37DEC",
+      "ea32map": "7B3F1A90ABD789FEE3858294AA27DD151E91DE2F94E90C40CC9A08B6B1F37DEC",
+      "ea33": "7B3F1A90ABD789FEE3858294AA27DD151E91DE2F94E90C40CC9A08B6B1F37DEC",
+      "ea34": "28038B9675014D752D4F5B6D5D54738459618758606D119255B04A0482573F55",
+      "ea35": "1D6611F9FAFEE96168D539CFF095172970138E699741F7B67F76D48DB7643A90"
+    },
+    {
+      "path": "mods/base_buffer/main.gd",
+      "sha256": "F4B12830761FD18ED477D38CB206A8E20DC2B9F54925585532BF4395206BAF46",
+      "bytes": 9571,
+      "ea3": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea31": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea31f8": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea32": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea32map": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea33": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0",
+      "ea34": "46C9FE5340FD9647035133D998D9FF85470C9720F5C536F20A765019AF85CFC0"
+    },
+    {
+      "path": "mods/base_buffer/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/china_armor_preview/assets/99ag.glb",
+      "sha256": "49FA2E1B6A02E6F28CAB547E266E2EB7C4F1728B4F57DAB44AC80A151FE72AC5",
+      "bytes": 2367396
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/99ag.png",
+      "sha256": "17FB405B4444308940F2D3C7711E4D1C329863C62E1A55EEF91BDD979B5FACCD",
+      "bytes": 82835
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/ms2017.png",
+      "sha256": "642F469CB7E3AF668399DCACAFDBBBCA552A29EB8586E420EA6025A66659365B",
+      "bytes": 165741
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/pgz09ag.png",
+      "sha256": "CFF57B018F2D1A676884EF276E5239AF8BCF33DCF5BD69295A7E0BA261C95A64",
+      "bytes": 138584
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/plz05ag.png",
+      "sha256": "9EFA36DDEA3695004A170181527764C5046678967E658D45B94B7E88B428AB10",
+      "bytes": 70663
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/scud.png",
+      "sha256": "52E531FE79EB2C959EB8DBC7A9428AB49AA9D239939CBEFF51A373AA9CA64159",
+      "bytes": 79174
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/z10ag.png",
+      "sha256": "43FAC10F91BB67942EA2795B9C8F790D12052E4DC379863DF4BF7B67E6D90B00",
+      "bytes": 26087
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/z20.png",
+      "sha256": "EA6ED3B483C1D8B0576C59BDC3AD0219EE88847DCED491B5A693F4407EA14D53",
+      "bytes": 70634
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/zbl08ag.png",
+      "sha256": "824E45B297C2B960EB729FC63EA7553C3A5A5A411B28F66AF252AAEDEE8BD256",
+      "bytes": 101706
+    },
+    {
+      "path": "mods/china_armor_preview/assets/cards/ztz20.png",
+      "sha256": "036469DA16CCA988EBF31A6F6D105C0C73CBCF6153CC2AE0E28836BB289EBEF6",
+      "bytes": 87481
+    },
+    {
+      "path": "mods/china_armor_preview/assets/ms2017.glb",
+      "sha256": "628A69CBAA9347597EB8DBC9648DB4FDFC7A8EC2CC3C75E20ED7012F5CE0E56B",
+      "bytes": 1427260
+    },
+    {
+      "path": "mods/china_armor_preview/assets/pgz09ag.glb",
+      "sha256": "6EDEB7F1E27313AA0B48A8C6CEE67C28164EE9C1ADA0CF22255B1ED36721A78E",
+      "bytes": 2168512
+    },
+    {
+      "path": "mods/china_armor_preview/assets/plz05ag.glb",
+      "sha256": "62C9C955890BE8E11E31F7319EFC93D3B81A1452B7603425A6BE3480B5F54E47",
+      "bytes": 2338540
+    },
+    {
+      "path": "mods/china_armor_preview/assets/scud.glb",
+      "sha256": "627BE84F47BBBF3FA089E92BABB213FB492CEB14F283710567985BAE7D388619",
+      "bytes": 13208604
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/99ag.png",
+      "sha256": "E82E84FEFEC195F30ECC7EC37F25DD9E46AC1C7E9E621E6D3735FB80483B40A1",
+      "bytes": 10715
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/ms2017.png",
+      "sha256": "8CE8DC3524E5D471E4AFC1980E33BC8B91F5C4141B9F148258CDF0312E9B69FF",
+      "bytes": 7583
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/pgz09ag.png",
+      "sha256": "D262187DB979CDC468276BFDEDB0D7A6C0170E5D4F7F6B85683158776F934989",
+      "bytes": 9204
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/plz05ag.png",
+      "sha256": "C3DBC81B4864C97F967A4B7702CC0FF5C52AB5595ABF5CAD3372082495E9EC09",
+      "bytes": 8768
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/scud.png",
+      "sha256": "D26D2A5D7E8C4CF53772A5B27C370E41841403258C4E7C5C96CDEFC677976B46",
+      "bytes": 7131
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/z10ag.png",
+      "sha256": "EB48544C3EBBF45A8C6B409803E810CD9CC69656E717EE1F606FC74F739C5CAC",
+      "bytes": 8838
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/z20.png",
+      "sha256": "05AA12BC29B21E302C490DF2EECDD4D0273201D857D446CD9C4EE338F7B27499",
+      "bytes": 8450
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/zbl08ag.png",
+      "sha256": "3F27B74DA9249DE3BEB5AB3AC06123363C0D0402CD6E4127F356F0092160A42F",
+      "bytes": 7090
+    },
+    {
+      "path": "mods/china_armor_preview/assets/silhouettes/ztz20.png",
+      "sha256": "837B40A0B0CAD440F163BF047032CDC6FCEC6E2DF0B98F93DBB6113578687812",
+      "bytes": 8387
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_attack_01.wav",
+      "sha256": "5CD6FFD91A85173538282B322526D57ACA96D998A3FC0A14683C642D96FFBCD1",
+      "bytes": 59880
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_attack_02.wav",
+      "sha256": "AF5B99DDFCA0854F70D7DE6D3128153D5092CDFC89214F39C35D61B67A95B531",
+      "bytes": 68902
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_attack_03.wav",
+      "sha256": "8935A555915DC9B0D6A3B687AD29F31F8719C755BC6CBB40FA238B8A1B88086D",
+      "bytes": 81772
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_move_01.wav",
+      "sha256": "6E5A0C24D50A0CB09003E75D110D2EDF27D89F90C05C7B865BB7C8B214B12A66",
+      "bytes": 46824
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_move_02.wav",
+      "sha256": "CAA1A12386675B0045B3676059D7BD8D7415DD782E832A7C46BF86D5C7355D51",
+      "bytes": 49040
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_move_03.wav",
+      "sha256": "A8348A6865B827C9A0411A63B3A733BDEF7F9E082742ED98DB1A6774A126C541",
+      "bytes": 47786
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_select_01.wav",
+      "sha256": "AF1F0A72EDCFB6A5A3D87BCCC91843090F816D1A432B323816E60607E6F40375",
+      "bytes": 46620
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_select_02.wav",
+      "sha256": "32901E5AF5257F05897C38C3C25873895C4062BDC5EFB56B2EB4A683B9BB0C50",
+      "bytes": 68042
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/aa/aa_select_03.wav",
+      "sha256": "FDECFCCBC6628A8498A97687AFCF332C70933168DAB8633AC53024D6524D26AA",
+      "bytes": 50588
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_attack_01.wav",
+      "sha256": "DC91760C3A246ABC0C4D75532F969EE50528B121E6014F17B2BE3AF4FDECD96D",
+      "bytes": 61906
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_attack_02.wav",
+      "sha256": "5EB3D3AA1E82AD171999658EFF820C3EF46CF231632466509A1B974B7597E11E",
+      "bytes": 95542
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_attack_03.wav",
+      "sha256": "F5B065411350DC17B1E2A048EA0B1E55658FDD7477E5A4397338E0DA8AF27711",
+      "bytes": 88246
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_attack_04.wav",
+      "sha256": "6411AD08D188D3ED979352BD2091768CAB71F3042BDD842377CF040F29FC8798",
+      "bytes": 62494
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_attack_05.wav",
+      "sha256": "F6AC3D36D55304F85208C6374EC19142D5CD2D092893DB0D6F49EF3B549912ED",
+      "bytes": 74882
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_move_01.wav",
+      "sha256": "A198F2C292E786DB49F7ADCD605E1EC084E7465849520FDCDA3DA8F2AC866DC1",
+      "bytes": 51812
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_move_02.wav",
+      "sha256": "C66A2C973E7EB16D08AF1CC24BC6057E0DCD205D7FC690D6EA64DC21058A05A4",
+      "bytes": 45792
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_move_03.wav",
+      "sha256": "7A12AFEA86CFC0DAD249BF17313709094A1AE7B39413B1887747542AA32358EF",
+      "bytes": 48024
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_move_04.wav",
+      "sha256": "FE7211F0335545F1FDECC064F508AAF6373512EF5A27B5C22A52D87AAA695543",
+      "bytes": 49836
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_move_05.wav",
+      "sha256": "B1DE3457EF6EA3C934558C99F8D77AA025323BF923012F5E80676CE8A53EC046",
+      "bytes": 62472
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_select_01.wav",
+      "sha256": "885CFA2793C70581A5A6694F01B777C605A50B6194D52577842B2478C1F8F75F",
+      "bytes": 44780
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_select_02.wav",
+      "sha256": "55BEAC50832A9395C9B70336F87590719E85463D029702C5B66533CC10026D88",
+      "bytes": 82848
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_select_03.wav",
+      "sha256": "45B4B2786A3C1296C949ABEB8470F92EB2C68F2ED7849AB7B71BE4F4FD0FA145",
+      "bytes": 55074
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_select_04.wav",
+      "sha256": "D66C56008A10AD12235470C81345BE7B7D78F6FE7258A3D9329046604C573061",
+      "bytes": 48774
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/armour/armour_select_05.wav",
+      "sha256": "19A3F90D838B06A55DDC65DA2861626B01FE1450993B374B5F0B1B514B669954",
+      "bytes": 42132
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_attack_01.wav",
+      "sha256": "35FD45CFAE93A124722F4E77451784D69D08FE48FDCD046C38A4B0B0737E3531",
+      "bytes": 67510
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_attack_02.wav",
+      "sha256": "BF9CD8162397627A8B112B50B74888F9CB1093B3F90C4714B64BEB8518731ACC",
+      "bytes": 77186
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_attack_03.wav",
+      "sha256": "D0C6CE768B3577CE5B37221095164038A2E4B06933542D72B265A19D83188731",
+      "bytes": 55898
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_attack_04.wav",
+      "sha256": "57F7E63CDB6E55ED37B4C2075DEA4FC519DE1DFFF269C38EAC096B81849D1CBA",
+      "bytes": 68510
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_move_01.wav",
+      "sha256": "875CECB3B4AD914E007A1886C92CBE65083CBE0BB0A1B73A8D03A291C10A8505",
+      "bytes": 47006
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_move_02.wav",
+      "sha256": "9316117FF9AC8ED0C78898EBD09054DBD70FD60316DD3B4998FFAC0508C2C8FA",
+      "bytes": 45768
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_move_03.wav",
+      "sha256": "3101103C7004E347F2F3B01F22B002BD9C8D26BD0B325F16665F791E371E06A6",
+      "bytes": 45670
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_move_04.wav",
+      "sha256": "284B77DF7661849A04D76720839F2D68A2C81FA75CE0A80937D5DF4CF17F5E65",
+      "bytes": 58794
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_select_01.wav",
+      "sha256": "AD7009D9E4E5B3097CA7E860A18A202CB0F61E9BEF427E1ABDA46CA92F937F5C",
+      "bytes": 49284
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_select_02.wav",
+      "sha256": "B28EA9CB7CA3E8BDD93D4297FF2B2E66FD71AE318DEB1EEB3D340F8EE4DDD102",
+      "bytes": 44348
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_select_03.wav",
+      "sha256": "CB9008C30C65724FBE6EF4F9C5ECB66413DC0959A31E4296D8F10BC95F33B441",
+      "bytes": 55682
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_select_04.wav",
+      "sha256": "B18E2B2205C5C17D80F90F9934169F8B7F0A12F565C46C1AAC608A2CF217078F",
+      "bytes": 78828
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_smoke_01.wav",
+      "sha256": "1EA68C5C519DB83E45BFB432B2FEB3FFB49E4A3DFA8AEEBF72FE3DDDC09133C3",
+      "bytes": 62446
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/artillery/artillery_smoke_02.wav",
+      "sha256": "3B879F3FFFBA2BA20993CEF20879107D61A8378F3C23AF3A8ABCFA23C2DF782E",
+      "bytes": 72120
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_attack_01.wav",
+      "sha256": "2704F38280A04BA30DC24D687665D6967A3DDDDF4C8C7A0E9C29A4FFAA82BF54",
+      "bytes": 62218
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_attack_02.wav",
+      "sha256": "80FB090576E0E2574C1DC6031BF095BC5BC7571DE526CC01648DE1E00A13A358",
+      "bytes": 44936
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_attack_03.wav",
+      "sha256": "2BBC70298E6D332B5D6FC3CAFC168A3077490041D9450DBB1968B5F65EA99E78",
+      "bytes": 67964
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_attack_04.wav",
+      "sha256": "412C1200025207829ED1F4C9475F5F77DC57E7F833E0756D836763EEB1DCAF19",
+      "bytes": 53052
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_attack_05.wav",
+      "sha256": "40796956B5E9A73C23F4DA0E9F402864F339EFA046B77213242ECBE98E06D2EE",
+      "bytes": 58884
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_move_01.wav",
+      "sha256": "9F9A4671FA5229124FB7D6FBCC60F6ACC90DA5046C7C6FBBF2BAD1AAB0DE7091",
+      "bytes": 67886
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_move_02.wav",
+      "sha256": "BADB8EDFE1D56C4038729D9ED3F9B7D195A2A674325D3991179DF0DFCD5E27CB",
+      "bytes": 51052
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_move_03.wav",
+      "sha256": "61382E85E8EAE60FB474BCEA64F0BF4029F64AF722C8B48A0389AB9D78391D39",
+      "bytes": 50764
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_move_04.wav",
+      "sha256": "27F6E2E3BEADC81F6F448F5FF0EB966AE4FCEA2CE8EA82A94FC206965D2A03D7",
+      "bytes": 52802
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_select_01.wav",
+      "sha256": "D38E07A53D4EC9E4682936D41FBA986577A1D5EF023615AADFB71232B0A7AA13",
+      "bytes": 68618
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_select_02.wav",
+      "sha256": "3AF7EB2AD1A18FC9B5BF4257E4A47819912C4299935149F8549EE343334A561E",
+      "bytes": 79092
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_select_03.wav",
+      "sha256": "F843328D87C941CB7C10F2988893FA2E74886F68EE708AC0406D8C04641C0E9C",
+      "bytes": 53924
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli/heli_select_04.wav",
+      "sha256": "C240BBB30DBE696B8077A60379226DA2A6C13E3FC8B5D3DA54F154806E89F7EE",
+      "bytes": 59866
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_attack_01.wav",
+      "sha256": "B0D01D693D39F150F124CE7D05676D7F504FC9156B09FFF3DEB2FAFD78B60499",
+      "bytes": 91004
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_attack_02.wav",
+      "sha256": "CAC197C8675CD08E7BDF3823EF0E78690647DB338D212C80A0942F2E0C4A979E",
+      "bytes": 57522
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_move_01.wav",
+      "sha256": "0BDFDCE5280BCE7BB3A6962D09E59FEE18CB714DD21545A7D6F991344207F2D4",
+      "bytes": 66816
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_move_02.wav",
+      "sha256": "1E91C3F1AA1EDABE8B3FF27B51059BE655D7FB35B0ACFE8B559B7C7219EE55B0",
+      "bytes": 50114
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_move_03.wav",
+      "sha256": "9650B5C5C759BF9EBB2936F0EB5DF75ACF539368A31A41ECAAC530509B091CEE",
+      "bytes": 57782
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_select_01.wav",
+      "sha256": "95622354E784C88EB4D35A8EE4A4E52E344802FED0E9C80FC946A9B560D9C821",
+      "bytes": 48214
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_select_02.wav",
+      "sha256": "5AA63FF242A7599D65EF2F612BB8E0812DA2036116C02226E2C50475A1E6B4D2",
+      "bytes": 58778
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/heli_cold/heli_cold_select_03.wav",
+      "sha256": "46F5908B4631A6CEE3750182C4FBEEC2466A1B308E5D97D39FDB068FF1508E44",
+      "bytes": 46038
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_attack_01.wav",
+      "sha256": "3C5AA6FDA57B3BB6DBAC56FECF97D8CFC9DCEF85F03210F9FD56B345B390C437",
+      "bytes": 53844
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_attack_02.wav",
+      "sha256": "0274EF03810CBD472F73F183B190996D2EF948685F288D5460E6E6260EABAD8F",
+      "bytes": 56598
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_attack_03.wav",
+      "sha256": "B608580E3AB47ABD69ED58B09F8A85C2FD99CEB2F23155D0BDB630152222A0EC",
+      "bytes": 52358
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_attack_04.wav",
+      "sha256": "FB81083FFC5F7F9451F4925075A75ADE591F01590C1E30D88F1A384D20896327",
+      "bytes": 93510
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_attack_05.wav",
+      "sha256": "2F980C2D877E99AAE4F18542B32E846935067421ABBB82C86AFA670214C1AB8E",
+      "bytes": 73166
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_move_01.wav",
+      "sha256": "84165C1086FE19F646EB27C88876382E19DF0CADF558946D0FCEB0FD06443461",
+      "bytes": 46098
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_move_02.wav",
+      "sha256": "6551EA5050A7D432C6EA25F1418F0758CA712E7517A9AACB24461F0DC28A396A",
+      "bytes": 53476
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_move_03.wav",
+      "sha256": "E5EF259DFC00C400217FE30DA75F46EFB739F2F7D5575B71AC330A9E88023394",
+      "bytes": 48366
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_move_04.wav",
+      "sha256": "D4A903659E648B21CC487B73D3750BD69040762349D469AD07E4C891BF155FFE",
+      "bytes": 51290
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_move_05.wav",
+      "sha256": "52A973846077D9242CDF76320FBDF1DD57159BF56B092D7C8E0E614D90C90AE7",
+      "bytes": 56494
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_select_01.wav",
+      "sha256": "1985FAA7DEA4749376C226FFBE0188ED01831A81F4CD5F98FE289F356A65D0E3",
+      "bytes": 60204
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_select_02.wav",
+      "sha256": "6CCDCEA738F666C7F289904374ADF0A6A715D38CAF62C162AD96D3A6550B2817",
+      "bytes": 42366
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_select_03.wav",
+      "sha256": "F453E2EE7A4EAAE6D42A2B0E2DA2F187D34B592A4AD3B5D91C92EA6545BBF970",
+      "bytes": 55938
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_select_04.wav",
+      "sha256": "AE2CA4E1F6F61B332CE0DBC7B5C340744993E6F0C728AD04BACE16FE0373BD29",
+      "bytes": 39094
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/infantry/infantry_select_05.wav",
+      "sha256": "40C26931ED8CE4526CE991840572E75AF32A8421A33BB9BECC6602903B92E1D5",
+      "bytes": 81340
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/manifest.json",
+      "sha256": "4481E70599B0673C68E9C7BCAA3927A40533A8C09ED49F3468B8BEE0A8E13B90",
+      "bytes": 12850
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_casualty_01.wav",
+      "sha256": "DF39EA257D5411D7C14EF2550A6ADA4D43C41D61ED394C3F3B07D5BF4B650660",
+      "bytes": 44008
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_casualty_02.wav",
+      "sha256": "FA4EA47449F86A4F000B05CB20B975E0EA410640E8E0509DFC6D07D0979AD55B",
+      "bytes": 48336
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_kill_01.wav",
+      "sha256": "01FFDD393C5BF0CE7F99CF9C73158A149EB91BDF3DA8FE70A6EF9A9179390EA4",
+      "bytes": 56576
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_kill_02.wav",
+      "sha256": "72783D7628944ABF43D3EB07B4B50F9ADF7588F27FB25FD2A5CD3749E9BBDC65",
+      "bytes": 38834
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_spot_armour_01.wav",
+      "sha256": "3EE26216D65920B81C6FFF2C4555FFD476EBB14C7E57C0AF37C3967CDC90B3CB",
+      "bytes": 35106
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_spot_armour_02.wav",
+      "sha256": "51DF4A6B1A1F57AE13922A05106EBE7A9B209C7C694EEA92ECCC366BFF866791",
+      "bytes": 58948
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_under_fire_01.wav",
+      "sha256": "54A0FE7BEC2A6F0B7EA2372BE6AC0143F3223BB96CC7E2462B4A3A192747BB7B",
+      "bytes": 35506
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_under_fire_02.wav",
+      "sha256": "0D36D85CB4268AFF95061BC2E1B9E94E06A56754908035FDCB928D6EAE6573CC",
+      "bytes": 36720
+    },
+    {
+      "path": "mods/china_armor_preview/assets/voices/shouts/shouts_under_fire_03.wav",
+      "sha256": "7CA3EC1BE2FF35C14B3C902296852A740EC050F54A78B0DBA70FAF30A5B9BF8E",
+      "bytes": 58172
+    },
+    {
+      "path": "mods/china_armor_preview/assets/z10ag.glb",
+      "sha256": "8A1F257B09F6407CD663C2A069A8E3151A66153016C9A9F011D7A897BC2BF3B3",
+      "bytes": 1638368
+    },
+    {
+      "path": "mods/china_armor_preview/assets/zbl08ag.glb",
+      "sha256": "A2FA7CB75D125D10D7708D5D68827424F07564C2821C66EC20436AD505FDA596",
+      "bytes": 1621564
+    },
+    {
+      "path": "mods/china_armor_preview/assets/ztz20.glb",
+      "sha256": "DA1368603C5B291F2B04B347E482E03DF196C4C45B4E8AD36AC5EBA60594B45F",
+      "bytes": 2446096
+    },
+    {
+      "path": "mods/china_armor_preview/china_radio.gd",
+      "sha256": "17903AEC5CBF7694A3680CB4727135A1ED65758E758093C491A5FAEFA137E424",
+      "bytes": 3072
+    },
+    {
+      "path": "mods/china_armor_preview/china_shouts.gd",
+      "sha256": "D18E870CA7D474DA1B55A4D66FC8135FBFD1D6FE161DD4E328864EB1A132BCA7",
+      "bytes": 1981
+    },
+    {
+      "path": "mods/china_armor_preview/china_vehicle.gd",
+      "sha256": "7551839EF6A4967309B7F1C152695CF53D94AB2B77F2CE2B63342374ED685DF2",
+      "bytes": 2217
+    },
+    {
+      "path": "mods/china_armor_preview/main.gd",
+      "sha256": "CA401FF6B21BE0F74EB902512CC008B6FAD4A11424B36C35EA085AD0277D838C",
+      "bytes": 69527,
+      "ea3": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea31": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea31f8": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea32": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea32map": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea33": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD",
+      "ea34": "B5CC07FB9C4D321727A2A36940B1663A925AA9F876F667EFB676D8EAE5BB02CD"
+    },
+    {
+      "path": "mods/china_armor_preview/tracked_howitzer.gd",
+      "sha256": "409A995903677A49C75BC79497242ED743E1448303FE5D1432295CEB01DCB703",
+      "bytes": 3498
+    },
+    {
+      "path": "mods/china_armor_preview/voice_bank.gd",
+      "sha256": "FB221B6DFE87CE29322D70BD6394D66D1CD8661233675E7767AE70F26C592981",
+      "bytes": 3083
+    },
+    {
+      "path": "mods/community_zh/battle_report.gd",
+      "sha256": "968299E3F96264ECB21F3C6B0D502C26FB2A84F6432D0F1E2A0B54E7A8BC66DF",
+      "bytes": 3029
+    },
+    {
+      "path": "mods/community_zh/CommunityHanCN-VF.ttf",
+      "sha256": "D8F4CE343FEF6987A648D8D0874D5AA30B781B9AFF74AF1D81DCAB815303B720",
+      "bytes": 17749652
+    },
+    {
+      "path": "mods/community_zh/compatibility.gd",
+      "sha256": "0FC7B35179224BDB2524215F9BE26ACA8F4209DB1526E187B97E9BC948673870",
+      "bytes": 4416,
+      "ea35": "6DF07B031F8E54F86E710589B41FAF420BD56088DA7F73EB79BF2C8BBAED3ACB",
+      "ea36": "9B520C893E636779682BD34E05CE16CE9DAB1602DFA6A437B0171327B87CECC9",
+      "ea37original": "F00B2F33B6E1D5A586D050FA5C36BC2BEE4F1AD169AA55004208A106A176E719",
+      "ea37off": "F00B2F33B6E1D5A586D050FA5C36BC2BEE4F1AD169AA55004208A106A176E719",
+      "ea37": "F00B2F33B6E1D5A586D050FA5C36BC2BEE4F1AD169AA55004208A106A176E719"
+    },
+    {
+      "path": "mods/community_zh/main.gd",
+      "sha256": "AD10FE1CFCC55C82559C41B468C1C9A8AF8B5FA454495B3AC7088B6F8D91D1A6",
+      "bytes": 4545,
+      "ea31": "941B2554559CBBC4AB65103FFFE9F07064EDF9E52551AC3EE9B6E34AD21B2DEA",
+      "ea31f8": "941B2554559CBBC4AB65103FFFE9F07064EDF9E52551AC3EE9B6E34AD21B2DEA",
+      "ea3": "941B2554559CBBC4AB65103FFFE9F07064EDF9E52551AC3EE9B6E34AD21B2DEA",
+      "ea32": "941B2554559CBBC4AB65103FFFE9F07064EDF9E52551AC3EE9B6E34AD21B2DEA",
+      "ea32map": "941B2554559CBBC4AB65103FFFE9F07064EDF9E52551AC3EE9B6E34AD21B2DEA",
+      "ea33": "923191CE754B1AEA1142319E80A7C87FCE277F1455188318E4D32C410B849E68",
+      "ea34": "706DAB4C8DF4A4D958F57ADA37764820EBA302AE959FD0057CDD9737B7D7087D",
+      "ea35": "B6295F09B96FF1E5C129456FAA5D9A200594ED13AECA0ABE6D29AD800856D1D5",
+      "ea36": "B6295F09B96FF1E5C129456FAA5D9A200594ED13AECA0ABE6D29AD800856D1D5"
+    },
+    {
+      "path": "mods/community_zh/messages.json",
+      "sha256": "4F0B6D03B3EAE8BBAF1A90038E7B07DBCC325F2673DC2369C9243134FE22DF6D",
+      "bytes": 393583,
+      "ea31": "31A7E57059CB70526C8D67D660B07A5760E2DB573C54068D2971229E4E7E32AC",
+      "ea31f8": "31A7E57059CB70526C8D67D660B07A5760E2DB573C54068D2971229E4E7E32AC",
+      "ea3": "31A7E57059CB70526C8D67D660B07A5760E2DB573C54068D2971229E4E7E32AC",
+      "ea32": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD",
+      "ea32map": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD",
+      "ea33": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD",
+      "ea34": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD",
+      "ea35": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD",
+      "ea36": "CA8BD468598965B7CE9EE796F050C16FC4557D5A58970B26C3D355E7AF9348CD"
+    },
+    {
+      "path": "mods/community_zh/mod.cfg",
+      "sha256": "429116150DBBCA52864AE6E26FDDD6246E59FE8DB5DC0716CEBA3D5EC1FC55AC",
+      "bytes": 125
+    },
+    {
+      "path": "mods/community_zh/OFL.txt",
+      "sha256": "3528E6644C8A3D7FAC19EF55B2122F09C4C18F138D17C722EE8CE68892BFB8FB",
+      "bytes": 4664
+    },
+    {
+      "path": "mods/community_zh/tutorial.json",
+      "sha256": "D032A62CDD1A800E9DE6712F6FDA9079C1AA4A640A575E4087D879AD17A7317B",
+      "bytes": 12531
+    },
+    {
+      "path": "mods/community_zh/tutorial_captions.gd",
+      "sha256": "18AC59BD97FC58F73B8311A345A3F3A6DC20459A435F878D72A5B975DBC0911B",
+      "bytes": 4332
+    },
+    {
+      "path": "mods/community_zh/typeface.gd",
+      "sha256": "9131A5B8288E42E5FA1E38C035F5B8E129BB0A11EF692FBAA29A7A6C09C19E03",
+      "bytes": 1225
+    },
+    {
+      "path": "mods/defilade_lan/allied_opening.gd",
+      "sha256": "9A3A3E322EAECC4684978AD7B470C2779914F25848116B8EB10AB31677DE8824",
+      "bytes": 48003
+    },
+    {
+      "path": "mods/defilade_lan/archon.gd",
+      "sha256": "CA389A6B286E5C2AE9340F41D761861300266DC0A8AD5B3F3936A4F522E4DEE8",
+      "bytes": 7098
+    },
+    {
+      "path": "mods/defilade_lan/battle.gd",
+      "sha256": "1E681B91018B7E3C3659A4FA93A952A34960F91D70D09775C9858FE1A33950A7",
+      "bytes": 152111,
+      "ea3": "570A609B2BC618E573CC9179A3A43C7A7B713E3F4D863C7E0BF84A36D84A8D0F",
+      "ea31": "45913F7DCD5357A98E6EBE65D94495DB0557832C68FCAF61CF2F1618309B4726",
+      "ea31f8": "45913F7DCD5357A98E6EBE65D94495DB0557832C68FCAF61CF2F1618309B4726",
+      "ea32": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB",
+      "ea32map": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB",
+      "ea33": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB",
+      "ea34": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB",
+      "ea35": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB",
+      "ea36": "2B9F45437FA8A5396E5D9F653ABC7BB342852F1A17182040F05A00DD9CB352FB"
+    },
+    {
+      "path": "mods/defilade_lan/battle_pings.gd",
+      "sha256": "BFDC7EC95B0BFC8B0B851A7A7055274C027893BC7F79F2DBCF837064A40CAE16",
+      "bytes": 8279
+    },
+    {
+      "path": "mods/defilade_lan/central_city.gd",
+      "sha256": "63FF900368D3277EB9CCCEA2B0F96AD8290A6C07BE460D08FAC5D5583FC5F5F3",
+      "bytes": 23463
+    },
+    {
+      "path": "mods/defilade_lan/commander_seats.gd",
+      "sha256": "F70D5E1FF9F5F3460D450BF0F71B2CF7BD5BA6EB95D6A56784A3DC9937515B52",
+      "bytes": 13150,
+      "ea31": "22FAF6D2E98A84131093E863CD4D8BE7C3B2B04896552DE271A3E380451DDBD6",
+      "ea31f8": "22FAF6D2E98A84131093E863CD4D8BE7C3B2B04896552DE271A3E380451DDBD6",
+      "ea3": "22FAF6D2E98A84131093E863CD4D8BE7C3B2B04896552DE271A3E380451DDBD6"
+    },
+    {
+      "path": "mods/defilade_lan/community_lookout.gd",
+      "sha256": "22CA2F1D437035A4CB5C10FE9AF1B6211C6731833945E3D3962BAE059CBFB854",
+      "bytes": 8644
+    },
+    {
+      "path": "mods/defilade_lan/construction_recovery.gd",
+      "sha256": "6C319BEEF386A77133ABBD776A5615E8EBB7B6E3C97F68A0AA5C847F561B7226",
+      "bytes": 9488
+    },
+    {
+      "path": "mods/defilade_lan/construction_rotation.gd",
+      "sha256": "E93BB7D3E4E505CDCA7B860EFF4F0B3C46DE2AF3A1D1953C8E51A004A66D2836",
+      "bytes": 7188
+    },
+    {
+      "path": "mods/defilade_lan/corridor_field.gd",
+      "sha256": "5CFAE459BD0150D97E849AC8BA58F3BD85FAF071CBC61BFF0727B9E8CF73BCC4",
+      "bytes": 5900
+    },
+    {
+      "path": "mods/defilade_lan/field_defence.gd",
+      "sha256": "E7EC67BF8A0E1A8C2EDA5BE909513D5B675C298A137FE28CE960635AC00DF63D",
+      "bytes": 9385
+    },
+    {
+      "path": "mods/defilade_lan/field_medics.gd",
+      "sha256": "1339C5B31DC76374920F74AAEC92932094EAB9CF80018C3673586F3AFE7411AC",
+      "bytes": 13230
+    },
+    {
+      "path": "mods/defilade_lan/field_mount.glb",
+      "sha256": "AADE1B29E8AF0874BB3E2B0799FC0D66AF45E397FB269D0C67735CB6559CFD3C",
+      "bytes": 3277752,
+      "ea3": "26FEFBBADC2FC6BE005BABD0D447597AFF80AC80FC94CED24AF5530A28E174D9"
+    },
+    {
+      "path": "mods/defilade_lan/field_mount_card.png",
+      "sha256": "F2A2A24014B5BC79729317249264344219843EE8E8038BE58A5C222AAED15127",
+      "bytes": 70183
+    },
+    {
+      "path": "mods/defilade_lan/field_mount_license.txt",
+      "sha256": "4925B85FFB59093C7DBD808BD11046B2B01ABA6C6988D010D99DA407DADDBB53",
+      "bytes": 779,
+      "ea3": "3CBD0367F2080BFA04F84F2517A0C3CF351ECFCC1B6289776BE7BBA3136E3B12"
+    },
+    {
+      "path": "mods/defilade_lan/field_orders.gd",
+      "sha256": "412DD011860E65AFBEE525E9F4108288FF1F4D060063B53C28A3D32FD2CF72D2",
+      "bytes": 20602
+    },
+    {
+      "path": "mods/defilade_lan/front_defend.gd",
+      "sha256": "CE0048E0AB8F0B62E089BF302D7B0B6B151E6917DB29E8151AF5207F7736D42E",
+      "bytes": 1072
+    },
+    {
+      "path": "mods/defilade_lan/front_supply.gd",
+      "sha256": "871DE89E2CC0242E6FD38013B684935296CA5911E3FB35349E499D969A709114",
+      "bytes": 2430
+    },
+    {
+      "path": "mods/defilade_lan/frontlines.gd",
+      "sha256": "45CF43527CB95D133E1EA24DE9BA8796B8595B45D0544B5D0BFF86C845912904",
+      "bytes": 3335
+    },
+    {
+      "path": "mods/defilade_lan/join_state.gd",
+      "sha256": "263C6CD7ECC2C70A269F0449FA4868269E1CE3AE7C6A7F4A039C6298288C2D2B",
+      "bytes": 29205
+    },
+    {
+      "path": "mods/defilade_lan/lobby_state.gd",
+      "sha256": "9004C542AF45A7DCFD6D2D04F793402AB0001872C247EAFA53D5FFCC19F2D63C",
+      "bytes": 29830,
+      "ea3": "B8063DAA89DDC22F6074F933BCF7C6C2CF255E1ACAFF7E62EDA6BCC21AC3CD41",
+      "ea31": "52ED36698FACA0605B97C55B60EF4D4B206848FB102CA704E32F63734DE6E051",
+      "ea31f8": "52ED36698FACA0605B97C55B60EF4D4B206848FB102CA704E32F63734DE6E051",
+      "ea32": "64EDDBDBBDABC362784BC2993F6DC9E4E292DAC0749F1FD5FC15DE9A262E9847",
+      "ea32map": "64EDDBDBBDABC362784BC2993F6DC9E4E292DAC0749F1FD5FC15DE9A262E9847",
+      "ea33": "64EDDBDBBDABC362784BC2993F6DC9E4E292DAC0749F1FD5FC15DE9A262E9847",
+      "ea34": "7B126092DE9B3F6E16596B4B1623AFFB50CEF6B073E01223EE00297469A6E6AC",
+      "ea35": "ACB62799E0D6186C40FCAD6F4D39AC6092EACDBD87690E058B63928BD962CBB0",
+      "ea36": "882006251B60C964D9D7EFBA11ADF47586ABD8D73B0AE8A43DBF5F93CFFF75E1",
+      "ea37original": "45F74F55B988A8C373434C1DA38974B9FBFC4A9AF2FB6FACD16A0D1709EC162A",
+      "ea37off": "45F74F55B988A8C373434C1DA38974B9FBFC4A9AF2FB6FACD16A0D1709EC162A",
+      "ea37": "45F74F55B988A8C373434C1DA38974B9FBFC4A9AF2FB6FACD16A0D1709EC162A"
+    },
+    {
+      "path": "mods/defilade_lan/main.gd",
+      "sha256": "0FA4D4748F353EFE28F46F04787F50AA79209AC9B11A419EBCDF75137695A01D",
+      "bytes": 125792,
+      "ea3": "2A6B98D3E3B3738F180F9D5B10BB659E85C7ED789F6D4C8ADD7AC5B4D03D3F8F",
+      "ea31": "87B656801683433E92F35FC758E94B6DB743A495EBC3E793086C13C23509011C",
+      "ea31f8": "87B656801683433E92F35FC758E94B6DB743A495EBC3E793086C13C23509011C",
+      "ea32": "70511E9626C20ED1F284BC87DBFB16BA45520098BC370FA5CA8B9C3ABC586C7D",
+      "ea32map": "D1A83674B36E271D520412B75722F5C54690EED4562CB9C6C88FB251281154D8",
+      "ea33": "AFC42D55B639ADA7C0E3AE3855055D6356803FDC93D8D1DA12D7A6CDC3616E6C",
+      "ea34": "276F8E186A5547E0CA4146DB9BC689BBB9FF4A20C082421EEF861A40432908DE",
+      "ea35": "34277C538CB3C5B7E3A05C66A4CC8EED64493F05395E546BCF1EA0758FF89D2D",
+      "ea36": "34F553CF07F799ADF296AB31B5D2D41DAF6BCCBD7BB25EEDDB729032999F926D",
+      "ea37original": "A8C11C965D02C30E2948F88B0DEDF075B458B2F36BF39439E36AFF0F052C73E8",
+      "ea37off": "A8C11C965D02C30E2948F88B0DEDF075B458B2F36BF39439E36AFF0F052C73E8",
+      "ea37": "82312F981A362F5541182D824A503778EF49E958722E7CA4844B708D02B89052"
+    },
+    {
+      "path": "mods/defilade_lan/medic_rescue.gd",
+      "sha256": "3A11EDA64AD4D15A9221C229FB247F27D3701A8566E5CEA4242DA0B8FB5B71B0",
+      "bytes": 8914
+    },
+    {
+      "path": "mods/defilade_lan/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/defilade_lan/mod_manager.gd",
+      "sha256": "DA98F644F0D614528483E6458434FA7FE08866B2CB65B79B0D0A9C399059A772",
+      "bytes": 4619,
+      "ea3": "A343D9513982F7C2CB07D3CE8DCCD887CC3FAEDC1BDCC46ADA101539942AF1D7",
+      "ea31": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea31f8": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea32": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea32map": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea33": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea34": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea35": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea36": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53",
+      "ea37original": "C117DD3440210ED1DF2B1A3231BE867E67E81ED0EED68402D7525499D796AB53"
+    },
+    {
+      "path": "mods/defilade_lan/native_multiplayer.gd",
+      "sha256": "DFCB15950EBD2B33D2DDDBA2667739E40921CBF515DF1D602E9AF086900F466E",
+      "bytes": 5581
+    },
+    {
+      "path": "mods/defilade_lan/native_overlay.gd",
+      "sha256": "52D3CE184CDECAA2828F3B953D2969FD0973119BF54A3A7330B5CEA84392FB71",
+      "bytes": 4992,
+      "ea31": "5BF1B01FA12959D103507BE934DE6DF88C98EC3A9518102FF2F904F297D6B089",
+      "ea31f8": "5BF1B01FA12959D103507BE934DE6DF88C98EC3A9518102FF2F904F297D6B089",
+      "ea3": "5BF1B01FA12959D103507BE934DE6DF88C98EC3A9518102FF2F904F297D6B089",
+      "ea32": "3B374ED9EBB49AB765FD11A7BECADB27FB34573E4B01B8A93B2E1B95B140BBE5",
+      "ea32map": "3B374ED9EBB49AB765FD11A7BECADB27FB34573E4B01B8A93B2E1B95B140BBE5",
+      "ea33": "3B374ED9EBB49AB765FD11A7BECADB27FB34573E4B01B8A93B2E1B95B140BBE5",
+      "ea34": "FA64829303541D850602A2364FDF33B873600074E7E13022B314A7EF32216C44"
+    },
+    {
+      "path": "mods/defilade_lan/native_overlay.json",
+      "sha256": "FC32A32819E4A85141B31EBE5D9667EC494A41FBCEC76BD78B5D4E957963E574",
+      "bytes": 246994,
+      "ea3": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea31": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea31f8": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea32": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea32map": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea33": "A49DEBAFEEE5197CB0107A83BA15BDDCBE0539D8C473DE289E8644EE1D734F8A",
+      "ea34": "1EDD89A967620B60235E56F319FD6248BE4B49964DBD49C881F1E3A2870319B5",
+      "ea35": "1EDD89A967620B60235E56F319FD6248BE4B49964DBD49C881F1E3A2870319B5",
+      "ea36": "3802269A6F7F945FA6B347279F91F1427478C1AC5D512B368648151E733977E5",
+      "ea37original": "3802269A6F7F945FA6B347279F91F1427478C1AC5D512B368648151E733977E5",
+      "ea37off": "3802269A6F7F945FA6B347279F91F1427478C1AC5D512B368648151E733977E5",
+      "ea37": "87393B10CB038E1C55E4ABCDB207A36F4DA2C5B5E8CB1326914657387A5E6BFB"
+    },
+    {
+      "path": "mods/defilade_lan/net_tune.gd",
+      "sha256": "7115DA542E7F09B111F6D78A563FAC2E096A8D93420B6AF8A242BF3BA90409CF",
+      "bytes": 7373
+    },
+    {
+      "path": "mods/defilade_lan/network_files.json",
+      "sha256": "E92C2B6AEDC60173806C49DDE19846AE85D7E3B4454701C45BE8918E5144D52E",
+      "bytes": 610,
+      "ea3": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea31": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea31f8": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea32": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea32map": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea33": "8585BF54E0FC38EA809AE1B84BE38245CBBC04DBEADB10E8C46AEBC7F665728C",
+      "ea34": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E",
+      "ea35": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E",
+      "ea36": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E",
+      "ea37original": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E",
+      "ea37off": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E",
+      "ea37": "B89B821D3DCC9DBC9BE93AD90B6877A63687D38E05848F02A1312C10A632321E"
+    },
+    {
+      "path": "mods/defilade_lan/objective_markers.gd",
+      "sha256": "962D80BABF30787A83A59953D9C7280D19B0771050B384BAD5BB04CF1D4E782A",
+      "bytes": 2427
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_0_0.png",
+      "sha256": "4D9E2454F3B4DC073062CD62C8540D2B841281C2673E25416F048B2AFEA2A2AE",
+      "bytes": 38801
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_0_1.png",
+      "sha256": "BBEE33C6408EA44690FE998570F8120DBEC0D5DD6540D710E226BF9C3186E8CA",
+      "bytes": 39609
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_0_2.png",
+      "sha256": "D2184335C00983F41FDF15763BB1E98ECED57F2EBCFA512D0605B6B0989308C8",
+      "bytes": 40226
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_0_3.png",
+      "sha256": "44338AEBFF0FE22EBA7C8C6C279C4090BA14D50286D4E16DFEA48B94B5CBAF53",
+      "bytes": 31563
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_4_0.png",
+      "sha256": "7C2C6B64970314A972E3A8373FC645BBE646B8962AB1B3A0880CC608FA7569EE",
+      "bytes": 1933
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_4_1.png",
+      "sha256": "6891DB72FD5DB6D505C4E6047148ABDF306711893D5D68FB976BBD96CC45BB7B",
+      "bytes": 1750
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_6_0.png",
+      "sha256": "5BD55621F662C98264772F5DD1AFEE0E8EAAB7DE693F2A8E37326CDBF8481912",
+      "bytes": 2434
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_6_1.png",
+      "sha256": "BDF0C46DBC822F2E54F122FDA86E8B1E704D6C17B41EE78B233B3E84DB6AE5CB",
+      "bytes": 2105
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_8_0.png",
+      "sha256": "6D66506EE65F1C7D878ADB61CCD1E152258BE85172327C3F08CA5A1109FED8D4",
+      "bytes": 2727
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_2_8_1.png",
+      "sha256": "98E947E019DB735995EB39A92B097F934BFDD94086F66C6CE77BE8563D50037C",
+      "bytes": 2280
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_4_0.png",
+      "sha256": "9F0A10D78301FA0EB967315A96D62A9F5A47EF681D735A36A8565A0B8E558F10",
+      "bytes": 1891
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_4_1.png",
+      "sha256": "9314FD117CA316B71694B287B23610B9442A95B4FFEBE1B6FF94A23CC12631DC",
+      "bytes": 1737
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_6_0.png",
+      "sha256": "F4FAA6AC6FC0E87D284B0BC12B502F4427D7B9AADD8A2152E90913834AEF808F",
+      "bytes": 2387
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_6_1.png",
+      "sha256": "C9F9A21B6A5AFBC95EBAEE6A14EED1789330F45611395A8AEDE357A298C988C5",
+      "bytes": 2023
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_8_0.png",
+      "sha256": "FA0B11B42D16DCBF750BFA7379D875BCC93983DDEEDE80E447A6FE758F8B7D80",
+      "bytes": 2705
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_3_8_1.png",
+      "sha256": "803217259790E73CCE0E6378D108E40B43041D496BD81B5EE6F28B14024A6857",
+      "bytes": 2248
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_4_0.png",
+      "sha256": "F6ADC196F0C06AD27D3A2FA97C50F4A77DF7EAD7A9CB049B9A55868A47C7155B",
+      "bytes": 1879
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_4_1.png",
+      "sha256": "C1E99E028AF19B621509F3FD576982A3AB7C664442BF05511436CAE5CCB7A752",
+      "bytes": 1737
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_6_0.png",
+      "sha256": "E9554C3238D86C3DF065D6B4A181023706ECE88A58526C6431957EC8CE373240",
+      "bytes": 2375
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_6_1.png",
+      "sha256": "4EACEAC7D4E23BF42429D76A418941FA214DDDA1387101AA44393121A39A5C63",
+      "bytes": 2091
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_8_0.png",
+      "sha256": "60C3C82A10BDD5AAB1329D42BB8012FBA0884443DC0D1088C890DF6C3E1191EE",
+      "bytes": 2691
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_10_4_8_1.png",
+      "sha256": "BC50E9737C5A0CC71F198CBB2EB9BA96AEB7791AF02B38AE05DBDC7235A7510B",
+      "bytes": 2259
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_11_2.png",
+      "sha256": "F595E7199287AD6A30B7DDF65A0F39C2FF1A972A2544C332A53E0556BD0DED2D",
+      "bytes": 54839
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_11_3.png",
+      "sha256": "0AD67FF95C04354106042660A29A4ACC7E392A3430B2ABDE30FB0DFB42398A31",
+      "bytes": 67489
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_12_2.png",
+      "sha256": "CC745DEA442F2D7255A53285A0C0E951A30211901B456BDE4CE44DD9A3B55BD8",
+      "bytes": 42902
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_12_3.png",
+      "sha256": "20F33AD38D5A590E61CFB551B2A03255D3D8A75B97BED99850A3F53F06A8E0F1",
+      "bytes": 71351
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_13_2.png",
+      "sha256": "E944D63DC52C8BFC91F34627A86A49E6FA81636EF3358F6E7FAB16BF8C17F514",
+      "bytes": 2151905
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_13_3.png",
+      "sha256": "B059BC8021956267F93979C52A094F642EE95811CBDC48A23C0DDBC7614AF6A9",
+      "bytes": 1760316
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_1_2.png",
+      "sha256": "B701C717E3369AD5C794AB4F776AB83F86427009C44B7CFA869D9B7EED55EF02",
+      "bytes": 31720
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_1_3.png",
+      "sha256": "CD21CF58BFBA2729DAC40D1F96CCC27A0FF2B2E18F53E2777C22FA7863110194",
+      "bytes": 37630
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_6_3.png",
+      "sha256": "21A1D6ABBE9BD10CA9E853315E6CCAC647E41540A9183EF261380C3BDBBE5A7D",
+      "bytes": 34805
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_7_2.png",
+      "sha256": "251838EFD7178D3977FD5954E017F222D6B813FAE69844D825C92933C7549941",
+      "bytes": 45182
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_7_3.png",
+      "sha256": "E88DE58A6401483C1B448D9F21FCB28F4929B9333EBF807F670049635F7913AF",
+      "bytes": 53951
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_7_4.png",
+      "sha256": "48B12ADA803F684ED296DCB5347A8864778F0CE63CB9F725753C38A0E39DDFE4",
+      "bytes": 73460
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_8_2.png",
+      "sha256": "4C61645BE02870B00458F862CEB733ACC52DC11111373676D7A9849D4296E223",
+      "bytes": 28552
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_8_3.png",
+      "sha256": "580E166E6D99420CD8C96A3BBF6928B175DA783C07187EB423A3552327CD4B02",
+      "bytes": 54896
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_9_2.png",
+      "sha256": "560249F115CFE8D86D9D955DBE9AA5C41750506A83C315B19681AC40744E9E05",
+      "bytes": 31501
+    },
+    {
+      "path": "mods/defilade_lan/previews/map_9_3.png",
+      "sha256": "40A6E11D48526AE97B1D83BD2B5E0683C9E39303E678B66C6C5E21E2813F805E",
+      "bytes": 41682
+    },
+    {
+      "path": "mods/defilade_lan/research_sidebar.gd",
+      "sha256": "56EF183F7486DA212FD94BF7D2DAB61A6B505578F43B136DB92A33028229FA46",
+      "bytes": 12209,
+      "ea3": "E32EB38AD48E72A334FE7943F1E01B6FB0D445645F20F0F20C4D986C07C77E76",
+      "ea31": "BD1539F139B13B52E8F367EC1913AC0C7DA065614222005FF36E3E966F4B9087",
+      "ea31f8": "BD1539F139B13B52E8F367EC1913AC0C7DA065614222005FF36E3E966F4B9087",
+      "ea32": "C6393A3A9233CAC46B19F6B23FD6EDD67D49E32807C151C17D03B114663AD0C1",
+      "ea32map": "C6393A3A9233CAC46B19F6B23FD6EDD67D49E32807C151C17D03B114663AD0C1",
+      "ea33": "955C24FCAE56E9AD9908375D3866F0915A2BA5A4060BE315CAA6A3916FC1BD65",
+      "ea34": "955C24FCAE56E9AD9908375D3866F0915A2BA5A4060BE315CAA6A3916FC1BD65",
+      "ea35": "955C24FCAE56E9AD9908375D3866F0915A2BA5A4060BE315CAA6A3916FC1BD65",
+      "ea36": "955C24FCAE56E9AD9908375D3866F0915A2BA5A4060BE315CAA6A3916FC1BD65"
+    },
+    {
+      "path": "mods/defilade_lan/retail_resources.gd",
+      "sha256": "9117DEE4C7009C50F0D725891C1C64C81D772FAE85DAFCC02BD191BE81F5EC06",
+      "bytes": 1098
+    },
+    {
+      "path": "mods/defilade_lan/scope_display.gd",
+      "sha256": "278CAF080FD40A7FCC35D6CC7CC982AA7A2BBE48AA2A67EC0734062C9361724B",
+      "bytes": 2176
+    },
+    {
+      "path": "mods/defilade_lan/steam_rooms.gd",
+      "sha256": "DA985F8CBE9860994FCB5AC5D918603C85CF31D0652DCAB2C46B19B476CE937A",
+      "bytes": 5026,
+      "ea3": "C8EE8C2CB6C1187387520AC0C2B483DA68B4C59371B0B9B475BAB1AFA6206777",
+      "ea31": "0064DEFD477435C5E8872A10C91127E66C56263521E04AD8FB4F90507FA3B7C0",
+      "ea31f8": "0064DEFD477435C5E8872A10C91127E66C56263521E04AD8FB4F90507FA3B7C0",
+      "ea32": "66F97B5F14505B69F5F06275E5F48963493EF824EBDCBFA0C2300596988C675F",
+      "ea32map": "66F97B5F14505B69F5F06275E5F48963493EF824EBDCBFA0C2300596988C675F",
+      "ea33": "0D587A02393090702A2E65D7649A1A75E36B347897812F490E5293357E508E5E",
+      "ea34": "5D34BB76900D4FA19B7088DC705BC8DD10E18749574B7B50995B456204D01A2C",
+      "ea35": "95623877C953E41E71BA1B2533B8313343101F978ACF424AFDE59D78497E669F",
+      "ea36": "C0936F53EF3A20B5BA606654E80CE6C266972F3710979AA49D086FBA86542D8E",
+      "ea37original": "C188C1CB0F462969673C545EF83E007DE51F20B1B12FFE459F79C9E811114643",
+      "ea37off": "C188C1CB0F462969673C545EF83E007DE51F20B1B12FFE459F79C9E811114643",
+      "ea37": "C188C1CB0F462969673C545EF83E007DE51F20B1B12FFE459F79C9E811114643"
+    },
+    {
+      "path": "mods/defilade_lan/vehicle_research.gd",
+      "sha256": "F9CB94BAB22C7F5A467B4BDFBAE8F125886F4902CE3417DA8B9A7C5460DF62A4",
+      "bytes": 12555,
+      "ea3": "0DEE263F016D2B3CF6EEA0FD3CCB1104A51735AE83E84A614AF12D6858515E01",
+      "ea31": "9E80E9CB11150720EE8C375377A60ED5465966BBA10F420AF20BF17BE8CEA8E9",
+      "ea31f8": "9E80E9CB11150720EE8C375377A60ED5465966BBA10F420AF20BF17BE8CEA8E9",
+      "ea32": "A2718A575498C35281F1D049D6A825BB348BD2127B63A9EF0611E21C681B3636",
+      "ea32map": "A2718A575498C35281F1D049D6A825BB348BD2127B63A9EF0611E21C681B3636",
+      "ea33": "D37365C1460A89ADE0E57A73D4134CA30D4C13017DFC9582EA18902B87D43558",
+      "ea34": "D37365C1460A89ADE0E57A73D4134CA30D4C13017DFC9582EA18902B87D43558",
+      "ea35": "D37365C1460A89ADE0E57A73D4134CA30D4C13017DFC9582EA18902B87D43558",
+      "ea36": "D37365C1460A89ADE0E57A73D4134CA30D4C13017DFC9582EA18902B87D43558",
+      "ea37original": "F8B20A91DFF591A620AD43826F6C7D49AEB038A3B1050F91FC6CA7F15CCCE137"
+    },
+    {
+      "path": "mods/defilade_sandbox/main.gd",
+      "sha256": "CF02BA873CC767EB6CC277B279CFB6FF5315BB4D695BCB86224144BD0CDDCF2D",
+      "bytes": 17973,
+      "ea31": "3A46095B78F3A4B4001A1E784ECE82C135BE26A979F64D4EF22D065C037623FB",
+      "ea31f8": "3A46095B78F3A4B4001A1E784ECE82C135BE26A979F64D4EF22D065C037623FB",
+      "ea3": "3A46095B78F3A4B4001A1E784ECE82C135BE26A979F64D4EF22D065C037623FB",
+      "ea32": "CD3706366A09F26F3E85C52A4017EC8925BE6CFB9C8021C31C75E5C06488A892",
+      "ea32map": "CD3706366A09F26F3E85C52A4017EC8925BE6CFB9C8021C31C75E5C06488A892",
+      "ea33": "CD3706366A09F26F3E85C52A4017EC8925BE6CFB9C8021C31C75E5C06488A892",
+      "ea34": "CD3706366A09F26F3E85C52A4017EC8925BE6CFB9C8021C31C75E5C06488A892"
+    },
+    {
+      "path": "mods/defilade_sandbox/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/direct_range/balance.cfg",
+      "sha256": "9062BDA7704F00235D26C1BD503CE4C0BDF87841B3018E0A797A3B5A2EF16C41",
+      "bytes": 225
+    },
+    {
+      "path": "mods/direct_range/fire_priority.gd",
+      "sha256": "D3B3D9E2B5C12434AC3895DE9F2E8B2D2D8B056E3F95A31EB6B559BF0EF6ECC0",
+      "bytes": 6649
+    },
+    {
+      "path": "mods/direct_range/main.gd",
+      "sha256": "308D82EBCA1397B97EAF52268397E3BA98621AC6B31F0B90ED9C5C74A28319AC",
+      "bytes": 34787,
+      "ea3": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea31": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea31f8": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea32": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea32map": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea33": "A611893E269AEBD869517B5DC3BC826EBF1D85A1EF1EE9D2D62AA2A380CCE96A",
+      "ea34": "F529427F36B51B1B645E3F08CBD2409FCC7E6E5EDB0DAEEB9EE6DE1DCE0A3E83"
+    },
+    {
+      "path": "mods/direct_range/mod.cfg",
+      "sha256": "A3319631762F154E7F64D7FC3B5EFE5A1FE878F54AA329FE2CBC344426404CAC",
+      "bytes": 35
+    },
+    {
+      "path": "mods/direct_range/ranges.csv",
+      "sha256": "5A523ED135D7107C988AFC0434AA2ED7A41DE8D3F8C118064687048E6498B630",
+      "bytes": 6181
+    },
+    {
+      "path": "mods/direct_range/smooth_graphics.gd",
+      "sha256": "FAF54F98947EF22C4044D5410F089E430234B2204965C1709D49DF4AFE54BA89",
+      "bytes": 17010
+    },
+    {
+      "path": "mods/direct_range/ux_tools.gd",
+      "sha256": "9E88704F544ABEDCE97CEF5E2D012176E8A87D589D52CCDCD1468D8123613353",
+      "bytes": 16581,
+      "ea3": "6F328FD37A8D38E8CE9F76D1E4442C32ED1BC53067EA922F14BB8FA14F16741D"
+    },
+    {
+      "path": "mods/direct_range/weapon_balance.gd",
+      "sha256": "234FE8A16BA81EE422F8DA2716C20CE458FF952C68309F94405CFF4017F31A63",
+      "bytes": 4857
+    },
+    {
+      "path": "mods/direct_range/weapon_balance.json",
+      "sha256": "0C0A3BBAA79438B51F2511222C4719950B4DD0077D793164256093A6FA817ACC",
+      "bytes": 71574,
+      "ea3": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea31": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea31f8": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea32": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea32map": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea33": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea34": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1",
+      "ea35": "B73D7C51C9D0F74F10786F5C116BBE11E79BA29794B6A0891AE8BBE2C27C14A1"
+    },
+    {
+      "path": "mods/ready_strength/main.gd",
+      "sha256": "6FF817B02B2B9D1984D80A7D38F8131E98DA5448309B5636DAF912B7EC23BAE8",
+      "bytes": 290,
+      "ea3": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea31": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea31f8": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea32": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea32map": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea33": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD",
+      "ea34": "E153B3B3707F020DB451E4436ED097DF21CA7861EF0315585D2D85693B6EA4DD"
+    },
+    {
+      "path": "mods/ready_strength/mod.cfg",
+      "sha256": "F4899A59A0584F8F7EDD3958D41A27784CAE7BC50F07B3784781887CB1E3F8AC",
+      "bytes": 21
+    },
+    {
+      "path": "mods/reliable_attack/main.gd",
+      "sha256": "F1AB2F2B06D6D47979F21DB8BFF55165AE56919B6F421131582CD44A9F82BA27",
+      "bytes": 14701,
+      "ea3": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea31": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea31f8": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea32": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea32map": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea33": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea34": "EBFD34FD87F833212A653368392CF50578AE0CE2AEEABC5D0581A38E5049B58E",
+      "ea35": "2802B009AB49F6DA63C92C6775BA30B3D3A51899B804EDECE29BAF98BE303792",
+      "ea36": "2802B009AB49F6DA63C92C6775BA30B3D3A51899B804EDECE29BAF98BE303792"
+    },
+    {
+      "path": "mods/reliable_attack/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/reliable_boarding/main.gd",
+      "sha256": "08EF321CDBC16BC8D2D2E2E12A35E9A69581083CB3F62B89D95DE7C134873324",
+      "bytes": 27926,
+      "ea3": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea31": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea31f8": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea32": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea32map": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea33": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06",
+      "ea34": "CAABFF602C1F5C450A10108EFB8B3EF5E89DCD8F89C56640D26DA3E41BBA9E06"
+    },
+    {
+      "path": "mods/reliable_boarding/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/russian_armor/bmpt-card.png",
+      "sha256": "C95E9C53E612880274FCD590AB1C36A15EA04E156C4F5D5719C28D797FCE1801",
+      "bytes": 342351
+    },
+    {
+      "path": "mods/russian_armor/bmpt-silhouette.png",
+      "sha256": "7AD393301EDFF8212D9369AEC87462E04D6EFED6755C4FDF4A6C2D42B3AC31B9",
+      "bytes": 9766
+    },
+    {
+      "path": "mods/russian_armor/bmpt.gd",
+      "sha256": "5DCCA047D27681E24E99F1D4F39E3C42B8614D8D2583CAF97FE39995925C521B",
+      "bytes": 6424
+    },
+    {
+      "path": "mods/russian_armor/bmpt.glb",
+      "sha256": "2071B5442ADF85AFB1B02FA7DCC3221F5466932583A0B6218FB271496D1EE27D",
+      "bytes": 18359552,
+      "ea3": "2ED2E8D03FD85F5E6D1C57ACB9FA982315E96B652D6D73A05BE8ADF748FDDAAE"
+    },
+    {
+      "path": "mods/russian_armor/d30-card.png",
+      "sha256": "1C115F2BA5CC73D33194EF8A59F4A2C1CC50C1A1E7A47772AF7B46B1CFB4F465",
+      "bytes": 152013
+    },
+    {
+      "path": "mods/russian_armor/d30-silhouette.png",
+      "sha256": "7EDE001B11A8F5FE7FE143146ECA73FE5141F1CA117CBABE0B3E00F0031038BA",
+      "bytes": 77879
+    },
+    {
+      "path": "mods/russian_armor/d30.glb",
+      "sha256": "037145C834D3D0AA5FE4888CB49DAD1BFEF9E314D7B67A6960AA6462DF236C56",
+      "bytes": 1522720,
+      "ea3": "BD2BD70489FA2A47120D7174C884FDBFE47690F1366577C8046163A6F41A790B"
+    },
+    {
+      "path": "mods/russian_armor/himars-card.png",
+      "sha256": "D754E4E158EAC34F96AFAEEAB376657F2EF3654D3975956964B91864C92E9908",
+      "bytes": 288493
+    },
+    {
+      "path": "mods/russian_armor/himars-silhouette.png",
+      "sha256": "DA8EB2F7A14EE3D37C8D51090364142024A644865176EB5BCA1CCEBCECD6F3F0",
+      "bytes": 86059
+    },
+    {
+      "path": "mods/russian_armor/himars.glb",
+      "sha256": "5FD8E2867BDDAE8A921E1E6066D872297E198FBBA451337B08F70D0B34592241",
+      "bytes": 8673944,
+      "ea3": "050F6749086EDDACE978F90DB2C7231E343AA896EB3A54996AB1C2F5D90CDEC9"
+    },
+    {
+      "path": "mods/russian_armor/himars_round.gd",
+      "sha256": "28B5D1E3F5021FF0DD7382F1E14F9CE805B36AB8E97C4E41270F06889C5080D0",
+      "bytes": 3870
+    },
+    {
+      "path": "mods/russian_armor/pantsir-card.png",
+      "sha256": "D9EB6001A27718796F2DF51DA6009AA8450AD176F3A49E1E0DE1802C00FEFFF3",
+      "bytes": 260206
+    },
+    {
+      "path": "mods/russian_armor/pantsir-silhouette.png",
+      "sha256": "FCFCB14C877E577FD9A3541D7431DF6AA2DA7D10C21BDEAB89BD75B6AFAAC857",
+      "bytes": 94782
+    },
+    {
+      "path": "mods/russian_armor/pantsir.glb",
+      "sha256": "1736731C8FE78A6BC602276378ED22CBD1A5A16A8A6C62A30A397AF5535D56CB",
+      "bytes": 9920092,
+      "ea3": "B893622B3B6979F3C687319FF54C8379B406F6B6F91CCDC70AB02293183BC1FC"
+    },
+    {
+      "path": "mods/russian_armor/support_vehicle.gd",
+      "sha256": "B70995F2EB1AEC479BCB5CBD7E748DFD7BE0A70375909DA377BEA60437AB1783",
+      "bytes": 6540
+    },
+    {
+      "path": "mods/russian_armor/t64-card.png",
+      "sha256": "031A3CFB07A3842568A5B64D3869F3BFB34225C185D83AEC21AE0C80F622A50B",
+      "bytes": 264423
+    },
+    {
+      "path": "mods/russian_armor/t64-preview.png",
+      "sha256": "4974AA296E040BB3982E09A6037A6AA242954153AD310757A3516A9BA9788A84",
+      "bytes": 520336
+    },
+    {
+      "path": "mods/russian_armor/t64-silhouette.png",
+      "sha256": "0FE5722403CE88F4DDF26764C548394666C9613E705A3F6C036C1A9FCADBA774",
+      "bytes": 83833
+    },
+    {
+      "path": "mods/russian_armor/t64.gd",
+      "sha256": "C549F56C2011B55758EA7A8975C2A22A136FE286C6330FAE103F6A213B7F498B",
+      "bytes": 2272
+    },
+    {
+      "path": "mods/russian_armor/t64.glb",
+      "sha256": "21FFFDF6A8CDADFB1D1F5070A3A77BA520000B36CBBFCB3542A7B8BDF5E63EE5",
+      "bytes": 3538360
+    },
+    {
+      "path": "mods/vehicle_codex/codex_data.gd",
+      "sha256": "C4203D6F6F1F592E8FF2FF3B784FBA291223A775B69FEBE1BC7FF8E94C361E87",
+      "bytes": 74916,
+      "ea3": "5109DB7CD13617079F218ADAB171B9387802FD82617F19B0360416B3032BB76E",
+      "ea31": "0022F6481504D32BCB412DFBC523C4349546076BDFF77ECF84451D9F6B10D158",
+      "ea31f8": "0022F6481504D32BCB412DFBC523C4349546076BDFF77ECF84451D9F6B10D158",
+      "ea32": "2C26807EB441D283E3C9030BAA18C857A15D94DFCEEEF6E462C8A924DBFBBD37",
+      "ea32map": "2C26807EB441D283E3C9030BAA18C857A15D94DFCEEEF6E462C8A924DBFBBD37",
+      "ea33": "556C716A12F2B016B82E5279504651A2A14B68E8FC81F57C9EFA1FF6E0247517",
+      "ea34": "8E49284A263ABE4992A3CB455790D3AF4C018B07501E9213BB0A0CF188314FC0",
+      "ea35": "9854BCF01D059CB8E6FEFDDBAB3DD4C85C60CB9717593CEB3B06B03EE30616DB",
+      "ea36": "9C0F3E87B581CD3F522F8AE6E13BDC6820AB4E29AC970323F8664BAE54A2CC68",
+      "ea37original": "FA7F44DFACE40D16BB290087418DC429546979093045A4CD02FEC95688DEFB81",
+      "ea37off": "FA7F44DFACE40D16BB290087418DC429546979093045A4CD02FEC95688DEFB81",
+      "ea37": "FA7F44DFACE40D16BB290087418DC429546979093045A4CD02FEC95688DEFB81"
+    },
+    {
+      "path": "mods/vehicle_codex/main.gd",
+      "sha256": "B499EB44A0B2B0AAA9B56CD4A07595B729A457E52230708D86303467F9DA9EDC",
+      "bytes": 50399,
+      "ea3": "2F0EB28428FAA1278129BD19869B3A431A676B455DC756AD7802F63E151FDD1D",
+      "ea31": "D78FAFBD4D7C06FF5B52E56CEB83A78C079A2D0F665CD77CFD13E1BC76D42B17",
+      "ea31f8": "D78FAFBD4D7C06FF5B52E56CEB83A78C079A2D0F665CD77CFD13E1BC76D42B17",
+      "ea32": "71E72A0B1C62B6669DF72D7244933B79A2CCFB841AC4FE8847511BC294FC648F",
+      "ea32map": "71E72A0B1C62B6669DF72D7244933B79A2CCFB841AC4FE8847511BC294FC648F",
+      "ea33": "71E72A0B1C62B6669DF72D7244933B79A2CCFB841AC4FE8847511BC294FC648F",
+      "ea34": "71E72A0B1C62B6669DF72D7244933B79A2CCFB841AC4FE8847511BC294FC648F"
+    },
+    {
+      "path": "mods/vehicle_codex/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/vehicle_first_person/infantry.gd",
+      "sha256": "DD1AF869D4625B7713F401A190C9066179E8040E7E79171CF21FD895F45A4A0F",
+      "bytes": 13416
+    },
+    {
+      "path": "mods/vehicle_first_person/main.gd",
+      "sha256": "E7E58F4ADD395C64958C4245ACC6D97508DBD23AE88163EA3308F3294765B331",
+      "bytes": 86951,
+      "ea3": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea31": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea31f8": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea32": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea32map": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea33": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F",
+      "ea34": "8F510E5AC2888282EAC74C2C8D71F9221F86447DA64FA06C251405B47E1DC39F"
+    },
+    {
+      "path": "mods/vehicle_first_person/mod.cfg",
+      "sha256": "F4899A59A0584F8F7EDD3958D41A27784CAE7BC50F07B3784781887CB1E3F8AC",
+      "bytes": 21
+    },
+    {
+      "path": "mods/vehicle_research/mod.cfg",
+      "sha256": "DB935A8A7D5AF1166141A7978538B2D42A463935836734229F1A460835D9843F",
+      "bytes": 124,
+      "ea3": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea31": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea31f8": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea32": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea32map": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea33": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea34": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea35": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea36": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5",
+      "ea37original": "B841A9886B75BEA4B1EF362E25710007AFEF26571A25D5B1B47DD8E77688D3F5"
+    },
+    {
+      "path": "mods/vehicle_reverse/main.gd",
+      "sha256": "60CCE7FE1FECC66E6E28F5B488503B2E13A030CE1D32DF31A7EEAD99FB4FBAA7",
+      "bytes": 5471,
+      "ea3": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea31": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea31f8": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea32": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea32map": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea33": "2BC3268F395CF3D39ADE85E12747E75644E7145DE90AF353B63635D0817A3632",
+      "ea34": "080CA6D4D88551F0869DAA3D77F46B1414BFB654072C2B6325B70AA4FEEC6B06"
+    },
+    {
+      "path": "mods/vehicle_reverse/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    },
+    {
+      "path": "mods/vehicle_service/main.gd",
+      "sha256": "1846849B890D3FC2588068ECD9754B9DF94627EA09CC54DDB2E6C5146AE1D976",
+      "bytes": 14981,
+      "ea3": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea31": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea31f8": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea32": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea32map": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea33": "A6863D8D130895A2652455FD6B32A68EA9355D1BA1BED9A9A1F295AAADF06726",
+      "ea34": "4D759AD4964FBC539E61E40869B0E81583DF8F0064F12F2CF01BC80615433009"
+    },
+    {
+      "path": "mods/vehicle_service/mod.cfg",
+      "sha256": "EE94DE645E43AF5969ED2013CA2F2351852F00DA294CE796E3BBBA0A65941E81",
+      "bytes": 19
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+ae542e5c8df75fec86a4f1b88240f16b9356f8bd686e1e14e2937de65bd80384  Windows-Full-ZH-Defilade-EA.3.8.zip
+7ea9ddb77df3c2fc90285b769042fbccff77dbcc5db4ddef17452939bd133939  Windows-ZH-Only-Defilade-EA.3.8.zip
+723f7b0881a1875fcbe96d459eed50ab78fca4ada12b467803ef7a9df4806cd2  Mac-AppleSilicon-Full-ZH-Beta-Defilade-EA.3.8.zip

@@ -1,5 +1,10 @@
 # 更新日志（Changelog）
 
+## [正式版 EA.3.8](https://github.com/VannilaCat/Defilade-Community-Mods/releases/tag/v1.0.0-EA.3.8) · 2026-12-17
+
+适配 v0.1.247（27469861），更新联机、士兵、医疗帐篷补丁及安装检查。扩展大厅改用 EA38 邀请码。[三个安装包与验证范围](Defilade-EA/README.md)
+
+
 本文件记录 **Defilade Demo 社区整合包** 的主要版本变更。
 
 ---
