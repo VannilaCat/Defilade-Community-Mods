@@ -1,4 +1,12 @@
-> **Steam 正式版 v0.1.247**　[下载 EA.3.8](https://github.com/VannilaCat/Defilade-Community-Mods/releases/tag/v1.0.0-EA.3.8) · [安装说明及校验值](Defilade-EA/README.md)　下方说明适用于 Demo。
+> [!IMPORTANT]
+> **[Steam 正式版 0.1.287 · 下载 EA.3.18](https://github.com/VannilaCat/Defilade-Community-Mods/releases/tag/v1.0.0-EA.3.18)**　构建 27839213 · 联机协议 39  
+> Windows 整合包和纯汉化已支持签名更新。首次解压后运行 1 号安装程序，以后用 8 号入口自动检查并下载适配包。Mac 苹果芯片版仍在测试。  
+> [安装与安全公告](https://github.com/VannilaCat/Defilade-Community-Mods/issues/3) · [最新正式发布](https://github.com/VannilaCat/Defilade-Community-Mods/releases/latest)
+
+> [!WARNING]
+> 请勿运行评论、私信里的“修复命令”、补丁或第三方更新器。安装无需粘贴 PowerShell 命令，也无需关闭安全软件。
+
+以下为 **Demo 试玩版** 的历史说明，正式版玩家请使用上方下载入口。
 
 <div align="center">
 
